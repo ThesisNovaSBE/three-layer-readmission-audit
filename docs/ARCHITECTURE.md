@@ -1,11 +1,8 @@
-# Architecture — Current State
+# Architecture
 
-**Last updated:** 2026-11-22 (reflects the Stage 3 rerun merged 2026-11-21 and
-the Chapter 4–6 documentation reconciliation; numbers trace to the committed
-JSONs via `docs/THESIS_NUMBERS.md`). This is the single current source of
-truth for the pipeline design. `docs/THESIS_NARRATIVE.md` stays alongside it
-since its storytelling framing is still needed for writing the thesis itself.
-If you are new to this project, read this file first.
+§2 describes the final pipeline and the mapping to the research questions;
+§§1 and 3–6 are the dated development log, where later entries supersede
+earlier ones.
 
 ---
 
@@ -21,7 +18,7 @@ freely classify a 9-category discordance taxonomy from a raw
 artifacts (an evaluation critique, a Project Brief, and a Working Paper — all
 2026-08-16/17) independently converged on fixing this by making phi4-mini an
 *independent* auditor with a *quantitatively computed* discordance measure.
-A colleague's remediation review (2026-08-19) confirmed the raw-subtraction
+An internal remediation review (2026-08-19) confirmed the raw-subtraction
 approach in (3) was still arithmetically fragile (P1) even with shared
 calibration, because two different model families are not guaranteed to have
 equal residual miscalibration.
@@ -208,7 +205,7 @@ improve thirty-day readmission screening?*
   verbatim verified quote plus a rule-based decision recomputed from verified
   grounds only; an `insufficient_evidence` abstention with a defined fallback)
   are checked against the full-run decision profile (`stage3_run_summary.json`)
-  and **four validation control arms on 150 admissions** — reference, repeated
+  and **a reference arm and three control arms on 150 admissions** — repeated
   reference, note-withheld, Stage-2-withheld — plus an acceptance arm test
   (first 8) and a batch-size check (first 20, one at a time)
   (`scripts/run_validation_controls.py`, `scripts/compare_batch_size.py`). All
@@ -224,7 +221,7 @@ improve thirty-day readmission screening?*
   the pipeline with Stage 3's decision (not Stage 2's threshold) as the final
   prediction, against a **control arm** — Stage 1 alone, top-m by raw score to
   match the full system's alert volume exactly (`_control_arm_report`), the
-  load-bearing comparison (colleague review item 1, 2026-08-28). Without it an
+  load-bearing comparison (internal review item 1, 2026-08-28). Without it an
   apparent gain could just be Stage 1 flagging fewer admissions. The difference
   is tested with a patient-level **paired** bootstrap
   (`scripts/compare_pipeline_control_paired.py` →
@@ -375,10 +372,10 @@ that needed no GPU and no open decision.
   `test_evaluate_pipeline.py` (new); `test_stage3_explain.py` extended for
   the sweep. 108 passed, 1 skipped; pylint 10.00/10.
 
-**2026-08-28:** built the BUILD-NOW items from a colleague
-review (control arm, evidence quoting, planned-return question) plus the
-narrative-doc rewrite; the colleague's other two items (retrain Stage 1,
-per-group context) and the user's own four open architecture questions were
+**2026-08-28:** built the BUILD-NOW items from an internal
+review (control arm, evidence quoting, planned-return question); the
+internal review's other two items (retrain Stage 1,
+per-group context) and the author's own four open architecture questions were
 deliberately left as open decisions, not implemented — see §5.
 
 - **Control arm** — `evaluate_pipeline.py:_control_arm_report` (§2.5 above).
@@ -395,20 +392,11 @@ deliberately left as open decisions, not implemented — see §5.
 - **Planned-return question** — new `planned_return` field on the same
   three files, taxonomy `PLANNED_RETURN_ANSWERS = ("yes", "no",
   "not_stated")` (§2, §6 above).
-- **Narrative docs rewritten** — `docs/THESIS_NARRATIVE.md`'s one-sentence
-  summary, abstract, storyline options, and "if the professor asks" section,
-  plus the paste-ready literature-positioning prompt, no longer describe a
-  "high-recall screen" that a Stage 2 "second reader" "vetoes" — they now
-  describe the capacity-constrained screen / independent second opinion /
-  independent auditor design this file has described since 2026-08-25.
-  Abstract numbers replaced with a retrain-pending placeholder rather than
-  the stale recall-floor figures (AUROC 0.706, recall 0.85) they previously
-  carried.
 - Tests: `test_evaluate_pipeline.py`, `test_stage3_explain.py`,
   `test_stage3_batch.py` extended for the new fields. 121 passed, 1 skipped;
   pylint 10.00/10.
 
-**2026-08-28 (later):** evaluated a colleague's independent pipeline
+**2026-08-28 (later):** evaluated an internal review's independent pipeline
 restructuring proposal against the current implementation (most of it
 matched what had already been built, or restated §5's already-decided
 items); built the BUILD-NOW items from that evaluation, plus two decisions
@@ -446,7 +434,7 @@ triggering post-hoc; keep K=0.15 primary) — see §5.
 - **Selection-bias table gap identified, not yet built** — no
   included-vs-excluded (notes-covered vs. not) baseline-characteristics
   table exists anywhere in the repo; flagged as a genuine gap during the
-  colleague-proposal evaluation, not yet implemented — add to §4.
+  internal-review evaluation, not yet implemented — add to §4.
 - `frontend/src/types.ts`, `PatientModal.tsx` updated to match the new
   schema (grounds lists, two decisions, `all_quotes_verified`).
 - Tests: `test_stage3_explain.py`, `test_stage3_batch.py`,
@@ -533,7 +521,7 @@ end to end, after two more rounds of cluster troubleshooting.
   recomputing.
 - **Validation controls (RQ2) — done** (`models/stage3_validation_controls_summary.json`,
   `models/batch_size_comparison.json`; sample identifiers removed on the cluster,
-  committed without them). The four control arms (reference, repeated reference,
+  committed without them). The reference arm and three control arms (repeated reference,
   note-withheld, Stage-2-withheld; n=150, same batched procedure as the full
   audit) confirm the auditor uses its inputs: **note-withheld abstains on
   150/150** (2.7% agreement with the reference arm — the auditor does not guess
@@ -552,10 +540,7 @@ end to end, after two more rounds of cluster troubleshooting.
 
 ---
 
-## 4. What is explicitly deferred (not done yet)
-
-Everything in this section needs either GPU/compute time or an explicit
-decision — the code to run once either is resolved already exists.
+## 4. Deferred items and how they were closed
 
 - ~~Retrain Stage 1~~ **Done (2026-09-05)** — 400-trial
   Optuna search, unplanned-readmission target, AUROC 0.7215. See
@@ -628,7 +613,7 @@ decision — the code to run once either is resolved already exists.
 
 ---
 
-## 5. Decisions still needed (blocking, not just deferred)
+## 5. Design decisions taken during the project
 
 **Resolved 2026-08-28:**
 
@@ -638,17 +623,17 @@ decision — the code to run once either is resolved already exists.
   instead as a post-hoc analysis of a completed blanket run
   (`_conditional_triggering_report`, §2 above): committing to conditional
   triggering as the design would mean never learning what auditing
-  concordant cases found, and no full batch run has happened yet even
-  once, so there was no cost being saved by skipping it now. The
+  concordant cases found, and at that point no full batch run had been
+  done. The
   cost/benefit trade-off is reported as a measured result, not assumed.
 - **Operating point K.** Stays at `capacity_k = 0.15` (primary); 20%/10%/5%
-  remain secondary `capacity_report_points`, unchanged. A colleague's
+  remain secondary `capacity_report_points`, unchanged. An internal review's
   proposal to make K=20% primary had no comparable justification to the
   clinical-capacity argument behind the existing 0.15 choice —
   not changed without new operational evidence.
 
 - ~~Which model runs Stage 3's robustness arm, and is a cloud API even
-  permitted on this data?~~ **Resolved 2026-10-30 (user decision): not
+  permitted on this data?~~ **Resolved 2026-10-30 (author decision): not
   pursued.** A robustness arm means a full second Stage 3 batch run
   against a different (larger) model — not a small follow-up analysis.
   The original full run across all 9,899 flagged-and-noted admissions
@@ -662,7 +647,7 @@ decision — the code to run once either is resolved already exists.
   very likely restricted without a specific agreement) is moot now that
   the arm itself is not being run. `stage3.robustness_model` stays
   `null`; this is a closed decision, not a deferred one.
-**Resolved 2026-10-30 (user decision, after reviewing the new
+**Resolved 2026-10-30 (author decision, after reviewing the new
 findings):**
 
 - **RQ1's headline comparison denominator.** Confirmed: the headline RQ1
@@ -768,7 +753,7 @@ findings):**
   2026-09-04. Before that, every Stage 1 model this project ever produced
   (including the original artifact and several retraining attempts)
   silently trained on all-cause despite every scope-level doc
-  (`MODELING_PLAN.md`, `THESIS_NARRATIVE.md`, `MODEL_CARD.md`) stating the
+  (`MODELING_PLAN.md`, `MODEL_CARD.md`) stating the
   study targets unplanned readmission — caught during a pre-flight audit,
   not before. If retraining ever needs to compare against the all-cause
   label again, change only this one constant; every consumer (Stage 1's

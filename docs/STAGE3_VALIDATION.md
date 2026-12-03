@@ -8,8 +8,8 @@
 > reports agreement with clinical judgement as a deliberate non-goal and a
 > stated limitation, and no `docs/validation_cases.csv` exists. The other
 > track (RQ2, entry point `scripts/run_validation_controls.py`) checks
-> something different and purely mechanical: **four control arms on a fixed
-> random sample of 150 admissions** — a *reference arm*, a *repeated
+> something different and purely mechanical: **a reference arm and three
+> control arms on a fixed random sample of 150 admissions** — a *repeated
 > reference arm* (does identical input give an identical decision), a
 > *note-withheld arm* (the auditor is then expected to abstain), and a
 > *Stage-2-withheld arm* — all run through the same batched procedure

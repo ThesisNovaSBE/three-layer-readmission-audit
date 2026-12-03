@@ -19,7 +19,7 @@ it can batch the middle step across a whole chunk of patients.
 This is required, not optional, for two things the on-demand path cannot
 produce on its own:
 
-- RQ2 metrics at scale (precision and recall at matched alert volume for
+- RQ3 metrics at scale (precision and recall at matched alert volume for
   the auditor over Stage 1 alone) — needs a decision for every flagged+noted
   admission, not one at a time.
 - ``evaluate_pipeline.py``'s final-prediction column, which per

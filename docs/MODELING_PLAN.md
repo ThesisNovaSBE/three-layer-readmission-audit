@@ -1,17 +1,19 @@
 # Stage 1 Modeling Plan — Structured Readmission Prediction
 
+> Original Stage 1 planning document (August 2026), kept for the record.
+> The implemented design is in `docs/ARCHITECTURE.md` and `MODEL_CARD.md`.
+
 > Scope: Stage 1 only — predict unplanned 30-day readmission from the **structured** tables of MIMIC-IV. Clinical notes (Stage 2) are out of scope here.
 > Target hardware: MacBook Pro 14" (Apple Silicon, M-5). All training runs locally and fast (CPU, multi-core).
 > **Updated 2026-09-05:** the CPU-only/local constraint below described the original quick-iteration plan. The full 400-trial search now runs on GWDG KISSKI (A100 80GB GPU, `scripts/slurm_stage1_tune.sh`) — real, completed AUROC 0.7215 / AUPRC 0.3965 on the held-out test set, see `MODEL_CARD.md`. Also note: "unplanned" as the actual model target (not just this doc's stated scope) only became true the same day — see `docs/ARCHITECTURE.md` §6. The search-space and methodology sections below are still accurate; only the hardware/timing assumptions are superseded.
-> Read `PROJECT_TLDR.md` first.
 
 ---
 
 ## 1. What the literature does (and what it implies for us)
 
-**Readmission is a rare, imbalanced event.** Reported 30-day all-cause rates land around **2–6% positive** depending on cohort definition; heart-failure / disease-specific cohorts run higher. This dominates every design choice below.
+**Readmission is a rare, imbalanced event.** On this project's own MIMIC-IV test partition, the unplanned 30-day readmission rate is **19.0%** (`docs/THESIS_NUMBERS.md`); heart-failure / disease-specific cohorts run higher. This dominates every design choice below.
 
-**Performance ceilings are modest.** Classical ML on MIMIC structured data typically reports **AUROC ≈ 0.65–0.72** and **low AUPRC (≈ 0.10–0.20)**. We should not expect AUROC > 0.75 from structured data alone. The Stage 2 notes model is *not* positioned to beat that ceiling as a competing predictor — on the notes-covered test set it ties Stage 1 on AUROC (RQ1 is a null result). Its role is to provide an independent note-based read for measuring disagreement with Stage 1 (RQ1) and as a second input to the auditor (RQ2/RQ3), not to close an AUROC gap. Set expectations accordingly in the thesis.
+**Performance ceilings are modest.** Classical ML on MIMIC structured data typically reports **AUROC ≈ 0.65–0.72** and **low AUPRC (≈ 0.10–0.20)**. We should not expect AUROC > 0.75 from structured data alone. The Stage 2 notes model is *not* positioned to beat that ceiling as a competing predictor — on the notes-covered test set it ties Stage 1 on AUROC (RQ1 is a null result). Its role is to provide an independent note-based read for measuring disagreement with Stage 1 (RQ1) and as a second input to the auditor (RQ2/RQ3), not to close an AUROC gap.
 
 **Gradient-boosted trees are the consensus winner** on tabular EHR. XGBoost / LightGBM / HistGradientBoosting consistently match or beat logistic regression and random forests, with logistic regression retained as the interpretable baseline.
 

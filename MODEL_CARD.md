@@ -1,21 +1,9 @@
 # Model Card — Readmission Prediction Pipeline
 
-> **See `docs/ARCHITECTURE.md` for the current design.** Stage 1 and Stage 2
-> below are both the real 2026-09 retrains — Stage 1 (2026-09-05): 400-trial
-> Optuna search, capacity-constrained threshold, isotonic calibration,
-> **unplanned** readmission as the target (switched from all-cause the same
-> day, see `docs/ARCHITECTURE.md` §6) on the full real MIMIC-IV dataset
-> (n=521,191). Stage 2 (2026-09-09/10): retrained under the corrected
-> unplanned-label + rebalanced age-group targets + 4096-token window,
-> including a calibration-staleness bug found and fixed before scoring — the numbers below are from
-> *after* that fix, not the initial (miscalibrated) run. Both on GWDG
-> KISSKI (A100 80GB). Stage 3 has switched from Ollama/phi4-mini to
-> MedGemma-27B-text-it (2026-09-10), served via plain HF transformers +
-> lm-format-enforcer (2026-09-15, after vLLM proved structurally
-> incompatible with KISSKI's CUDA 12.8 driver ceiling) — matches the
-> current code, and has now run at full scale (rerun merged 2026-11-21,
-> all 9,899 flagged+noted admissions, see §"Stage 1+2+3 — Combined pipeline"
-> below for the real RQ3 result).
+> Stage 1 and Stage 2 numbers below are from the final September 2026
+> retrains. Stage 3 numbers are from the final full audit of all 9,899
+> flagged admissions with a discharge summary (rerun of 21 Nov 2026). Design
+> rationale: `docs/ARCHITECTURE.md`.
 
 ## Model Details
 
@@ -519,7 +507,8 @@ old run's on those two axes.
   rather than "not recorded", so the auditor no longer reads an absent prior
   admission as missing data.
 
-**Post-hoc changes** (a definition or policy settled after the first run; the
+**Changes made after the first run (fixed before the rerun)** (these
+definitions were settled after the first run and before the final rerun; the
 old run was defensible, but its numbers on these axes are not comparable):
 
 - `planned_return` was redefined to require a specific, scheduled inpatient

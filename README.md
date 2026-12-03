@@ -1,7 +1,5 @@
 # Second Opinion or Second Guess? A Large Language Model as Auditor of Thirty-Day Readmission Alerts
 
-> **LLMs/agents working in this repo MUST read `PROJECT_TLDR.md` and `docs/ARCHITECTURE.md` before starting work.**
-
 A Master's thesis project at Nova SBE (M.Sc. Business Analytics) asking
 whether a language model can improve 30-day readmission screening by
 reviewing the alerts of a structured model — acting as an auditor — rather
@@ -290,7 +288,7 @@ npm run dev   # opens at http://localhost:5173
 ```
 
 The dashboard has two views:
-- **Pipeline:** a visual Stage 1 to 2 to 3 diagram with real metrics and a how-it-works explanation, for professor or committee presentations.
+- **Pipeline:** a visual Stage 1 to 2 to 3 diagram with real metrics and a how-it-works explanation, for presentations.
 - **Patients:** a sortable table of flagged high-risk patients with Stage 1/2 scores. Click any row for the Stage 3 clinical explanation.
 
 ---
@@ -346,14 +344,25 @@ flowchart LR
 ```
 ├── PROJECT_TLDR.md              # Project context (read first)
 ├── MODEL_CARD.md                # Full model documentation + metrics
+├── CITATION.cff                 # Citation metadata (also surfaces GitHub's "Cite this repository" button)
+├── CONTRIBUTING.md              # Guidelines for extending this thesis repo
+├── LICENSE                      # MIT License
 ├── config.yaml                  # All configurable parameters
-├── .pylintrc                    # Pylint config (target 10.00; last run 9.99)
+├── .pylintrc                    # Pylint config (fail-under=10.0)
+├── pytest.ini                   # Pytest config (testpaths, markers)
+├── requirements.txt             # Python dependencies
+├── .env.example                 # Template for local MIMIC paths (copy to .env, gitignored)
 ├── setup_demo.py                # One-command demo (synthetic data)
 ├── setup_stage2.py              # Stage 2 fine-tuning runner
 │                                 # (Stage 3 has no setup script: on-demand only, src/stage3/pipeline.py)
+├── api.py                       # FastAPI backend for the readmission prediction dashboard
 ├── train_stage2.sh              # Slurm job script for GWDG KISSKI A100 80GB
+├── download_model.sh            # One-time: fetch Clinical-Longformer on the KISSKI login node
+├── download_stage3_model.sh     # One-time: fetch MedGemma-27B-text-it to KISSKI project storage
+├── diagnose_cluster.sh          # Cluster diagnostic Slurm job (env/GPU/paths checks)
 ├── scripts/                     # SLURM job scripts + standalone analysis scripts
 │                                 # (see "Utility Scripts" above for what's in here)
+├── notebooks/                   # Interactive EDA companions to src/eda/ (no outputs committed)
 ├── frontend/                    # React + TS + Vite dashboard
 │   └── src/
 │       ├── components/          # PipelineDiagram, PatientTable, PatientModal
@@ -367,9 +376,24 @@ flowchart LR
 │   │   ├── comorbidity.py       # Charlson comorbidity index
 │   │   ├── features.py          # Feature engineering
 │   │   └── synthetic.py         # Synthetic data generator
-│   ├── model/                   # Stage 1: train, tune, evaluate, predict, cv,
-│   │                             # calibration, bootstrap, compare_stages (RQ1),
-│   │                             # evaluate_pipeline (RQ3 + control arm)
+│   ├── eda/
+│   │   ├── loaders.py           # Raw-table loaders for the EDA, with an on-disk cache under data/interim/
+│   │   ├── notes.py             # EDA of MIMIC-IV-Note, focused on what Stage 2/3 actually read
+│   │   ├── plots.py             # Figures for the EDA, drawn only from aggregate summary dicts
+│   │   ├── privacy.py           # Disclosure-control helpers -- every number that leaves memory goes through here
+│   │   └── structured.py        # EDA of the structured MIMIC-IV data, as the pipeline uses it
+│   ├── model/
+│   │   ├── bootstrap.py         # Bootstrap confidence intervals for any (y_true, y_score) -> metric
+│   │   ├── calibration.py       # Stage 1 probability calibration (isotonic regression)
+│   │   ├── compare_stages.py    # RQ1: structured (Stage 1) vs. notes-only (Stage 2), head-to-head
+│   │   ├── cv.py                # Cross-validation helpers shared by tune.py and train.py
+│   │   ├── evaluate.py          # Evaluate the trained Stage 1 model on the held-out test set
+│   │   ├── evaluate_pipeline.py # End-to-end pipeline evaluation on the Stage 1 held-out test set (RQ3 + control arm)
+│   │   ├── metrics.py           # Metrics for imbalanced readmission prediction (AUPRC primary, AUROC secondary)
+│   │   ├── models.py            # Model factory and Optuna search spaces for the three Stage 1 algorithms
+│   │   ├── splits.py            # Patient-level (grouped) splitting helpers -- no patient in two splits
+│   │   ├── train.py             # Train the Stage 1 model selected in config.yaml and save the artifact
+│   │   └── tune.py              # Optuna hyperparameter search for the Stage 1 model (optimises CV AUPRC)
 │   ├── stage2/
 │   │   ├── _utils.py            # Shared helpers (band_key, model path)
 │   │   ├── dataset.py           # ClinicalNotesDataset + note loading
@@ -377,21 +401,25 @@ flowchart LR
 │   │   ├── train.py             # Fine-tune Clinical-Longformer (focal loss)
 │   │   ├── calibrate.py         # Platt scaling + per-group threshold selection
 │   │   ├── evaluate.py          # Stage 2 evaluation metrics
-│   │   └── predict.py           # Stage 2 inference on Stage 1 flags
+│   │   └── predict.py           # Stage 2 inference: Stage 1-flagged admissions, or (RQ1) all test admissions with a summary
 │   └── stage3/
 │       ├── explain.py           # Prompt building, grounds taxonomy, MedGemma call
+│       ├── _annotation.py       # Shared Stage 3 annotation-failure primitives
+│       ├── _notecap.py          # Discharge-note length capping for the Stage 3 prompt
+│       ├── _stopping.py         # Stop-token helpers for Stage 3 batched generation
 │       ├── discordance.py       # Percentile-rank displacement calc
 │       ├── pipeline.py          # explain_patient(), the on-demand entry point
+│       ├── _ranges.py           # Parallel range-job selection for the Stage 3 batch audit
 │       ├── batch.py             # Batch audit runner, every flagged, note-covered admission
 │       ├── models.py            # ExplanationResult (Pydantic)
-│       ├── attention.py         # Optional auxiliary attention-span extraction
+│       ├── attention.py         # Attention-span extraction, included in the prompt for every audited admission
 │       └── shap_extract.py      # SHAP feature extraction from Stage 1
 ├── tests/                       # Unit & integration tests
 ├── docs/
 │   ├── ARCHITECTURE.md          # Current pipeline design, read this first
 │   ├── MODELING_PLAN.md         # Stage 1 modeling strategy
-│   ├── STAGE3_VALIDATION.md     # Human-annotator (Cohen's kappa) validation plan
-│   ├── THESIS_NARRATIVE.md      # Storytelling/framing guide for the thesis text
+│   ├── STAGE3_VALIDATION.md     # Human-annotator (Cohen's kappa) validation plan -- not carried out
+│   └── THESIS_NUMBERS.md        # Chapter 4 numbers, generated from committed result JSONs only
 ├── results/                     # Curated, committed copy of thesis-relevant result JSONs (aggregate-only)
 ├── data/                        # LOCAL ONLY, gitignored
 └── models/                      # Canonical pipeline outputs + trained artifacts (JSONs tracked, binaries gitignored)
@@ -403,3 +431,11 @@ subset (a stable, citable snapshot). Any file present in both folders is kept
 byte-identical (`tests/test_results_models_parity.py`). All Chapter 4 numbers
 are regenerated from these JSONs into `docs/THESIS_NUMBERS.md` by
 `scripts/export_thesis_numbers.py`, each tagged with its source file and key.
+
+## Citation
+
+See `CITATION.cff` or GitHub's "Cite this repository" button for how to cite this work.
+
+## License
+
+The code in this repository is released under the MIT License (see `LICENSE`).

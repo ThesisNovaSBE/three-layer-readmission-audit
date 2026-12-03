@@ -1,5 +1,5 @@
 """Patient-level PAIRED bootstrap of the pipeline-minus-control difference in
-precision and recall (RQ2).
+precision and recall (RQ3).
 
 ``pipeline_evaluation.json`` reports each policy and its matched Stage-1
 control arm with its own (independent) bootstrap CI. Two independent CIs that

@@ -210,7 +210,7 @@ class _AggravatingHit(_GroundHit):
 class _LLMOutput(BaseModel):
     """Raw shape of the LLM's JSON response, before taxonomy/decision validation.
 
-    Passed to Ollama as a JSON schema (``format=``) for schema-constrained
+    Passed to ``lm-format-enforcer`` as a JSON schema for schema-constrained
     generation, and used to parse the response -- this is what nearly
     eliminates malformed-JSON parse failures. Membership in the fixed
     grounds/decision/planned_return taxonomies is still validated separately
