@@ -63,8 +63,8 @@ either signal is simply wrong. See `MODEL_CARD.md`'s `planned_return`
 section.
 
 **`stage3_validation_controls_summary.json`** (RQ2) — the robustness
-controls testing whether Stage 3 actually uses its inputs, on four control
-arms over 150 admissions. Note-withheld: `insufficient_evidence` on 150/150
+controls testing whether Stage 3 actually uses its inputs, on a reference
+arm and three control arms over 150 admissions. Note-withheld: `insufficient_evidence` on 150/150
 (the auditor abstains without the note). Stage-2-withheld: 89.3% agreement
 with the reference arm (removing Stage 2 shifts ~11% of decisions toward
 uphold). Repeated reference: 100% decision agreement on identical inputs.

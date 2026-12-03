@@ -158,8 +158,8 @@ inputs failed to prepare. Its own decision matched the code-recomputed
 rule-based decision on 88.5% of decided admissions, and 93.1% of decided
 admissions had every cited quote verified against the note.
 
-Whether the auditor genuinely relies on its inputs was tested with four
-validation control arms (n = 150). It does: with the note withheld it
+Whether the auditor genuinely relies on its inputs was tested with a
+reference arm and three control arms (n = 150). It does: with the note withheld it
 abstained (`insufficient_evidence`) on **150 of 150** admissions; with
 Stage 2's score withheld it changed ~11% of decisions (**89.3% agreement**
 with the reference arm); the reference arm reproduced the main run on **145

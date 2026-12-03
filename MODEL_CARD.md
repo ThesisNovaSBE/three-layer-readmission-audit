@@ -450,8 +450,9 @@ a time.
 > result file; the guard rejects a file while identifiers are present.
 
 **Validation controls (n=150, `stage3_validation_controls_summary.json`).**
-Whether the auditor genuinely relies on its inputs was tested with **four
-control arms on a fixed random sample of 150 admissions**, all run through the
+Whether the auditor genuinely relies on its inputs was tested with **a
+reference arm and three control arms on a fixed random sample of 150
+admissions**, all run through the
 same batched procedure (batches of four, in sample order) as the full audit:
 
 - **Reference arm** (unchanged inputs): agrees with the main run on **145 of
@@ -490,8 +491,8 @@ The Stage 3 batch was re-run after a code review. The changes split into two
 kinds. Bug fixes correct a defect — the old number was wrong, and the rerun's
 is right. Changes made after the first run alter a judgement call that was
 defensible either way — the old run was not wrong, but these definitions were
-settled after the first run and fixed before the final rerun, so its numbers
-are not directly comparable to the old run's on those two axes.
+settled after the first run and fixed before the final rerun, so the rerun's
+numbers are not directly comparable to the old run's on those two axes.
 
 **Bug fixes** (the old output was incorrect):
 
