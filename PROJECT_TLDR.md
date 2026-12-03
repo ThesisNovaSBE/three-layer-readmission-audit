@@ -52,7 +52,7 @@ Full design detail lives in
 - `decision_rule`: a second, code-computed decision from quote-verified grounds only — a consistency check the model can't fabricate its way past
 - Available both on-demand (per-patient, via the API) and in batch (`src/stage3/batch.py`) — the full batch run across all 9,899 flagged+noted admissions (rerun merged 2026-11-21). **Real RQ3 result:** at matched alert volume the audited pipeline does not improve on Stage 1 alone — a paired bootstrap gives a precision difference of −0.0048 (95% CI [−0.0085, −0.0015], excludes zero) and a recall difference of −0.0035 (95% CI [−0.0076, +0.0003], includes zero); see `MODEL_CARD.md` and `models/pipeline_paired_differences.json`.
 - **RQ2 validation (done):** a reference arm and three control arms on 150 admissions confirm the auditor uses its inputs — note-withheld abstains 150/150, Stage-2-withheld agrees 89.3% with the reference arm, a repeated run agrees 100%, and the reference arm reproduces the main run on 145/150 (96.7%); acceptance arm test 8/8, batch-size check decision 100% / grounds 65% (`models/stage3_validation_controls_summary.json`, `models/batch_size_comparison.json`).
-- Key modules: `src/stage3/explain.py`, `src/stage3/discordance.py`, `src/stage3/pipeline.py`, `src/stage3/batch.py`, `src/stage3/models.py`, `src/stage3/attention.py` (optional auxiliary hint only), `src/stage3/shap_extract.py`
+- Key modules: `src/stage3/explain.py`, `src/stage3/discordance.py`, `src/stage3/pipeline.py`, `src/stage3/batch.py`, `src/stage3/models.py`, `src/stage3/attention.py` (attention sentences, shown to the auditor as a labelled auxiliary hint), `src/stage3/shap_extract.py`
 
 ## Data
 

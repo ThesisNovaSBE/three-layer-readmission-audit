@@ -152,7 +152,7 @@ _AGGRAVATING_DESCRIPTIONS: dict[str, str] = {
     "unstable_at_discharge": "unresolved clinical issues at the point of discharge",
 }
 
-# Colleague review, 2026-08-27, item 3: does the note itself mention a
+# Internal review, 2026-08-27, item 3: does the note itself mention a
 # planned return (chemo cycle, staged surgery, scheduled dialysis)? This is
 # independent of, not a replacement for, the structured admission_type-based
 # readmission_30d_unplanned proxy in src/data/features.py -- the two use
@@ -380,7 +380,7 @@ _USER_TEMPLATE = textwrap.dedent("""
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 def _attention_block(attention_sentences: list[str]) -> str:
-    """Return an optional auxiliary hint of what Stage 2 attended to most.
+    """Return the labelled auxiliary hint of what Stage 2 attended to most.
 
     Informational only — per Jain & Wallace (2019), attention weights are not
     a faithful explanation of Stage 2's decision. Never presented as "the
@@ -852,7 +852,7 @@ def call_llm_batch(
 
     Uses schema-constrained decoding via ``lm-format-enforcer``'s
     ``prefix_allowed_tokens_fn`` hook into HF ``generate()`` — this is what
-    nearly eliminates malformed-JSON parse failures, per the colleague
+    nearly eliminates malformed-JSON parse failures, per the internal
     review that motivated this design. Mechanism history (Ollama's
     ``format=`` -> vLLM's ``GuidedDecodingParams`` -> this); the schema-constrained-JSON guarantee is preserved across
     every switch, only the serving mechanism has changed.

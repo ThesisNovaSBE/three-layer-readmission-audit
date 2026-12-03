@@ -1,7 +1,8 @@
 # Model Card — Readmission Prediction Pipeline
 
-> Stage 1 and Stage 2 numbers below are from the final September 2026
-> retrains. Stage 3 numbers are from the final full audit of all 9,899
+> Stage 1 numbers are from the final September 2026 retrain, Stage 2 numbers
+> from the September 2026 retrain with the November 2026 recalibration.
+> Stage 3 numbers are from the final full audit of all 9,899
 > flagged admissions with a discharge summary (rerun of 21 Nov 2026). Design
 > rationale: `docs/ARCHITECTURE.md`.
 
@@ -196,7 +197,7 @@ note-amplified.
 
 `scripts/analyze_selection_bias.py` (2026-10-26) compares baseline
 characteristics between Stage 1's test-partition admissions that have a
-discharge note (the population RQ1–RQ3 are evaluated on) and those that
+discharge note (the population on which RQ1, RQ2 and the auditor's effect in RQ3 are evaluated) and those that
 don't, using `has_discharge_note` (computed directly against the real
 MIMIC-IV-Note file, not inferred). **They are clinically distinct
 populations.** Of 104,242 test admissions, 60.2% (n=62,759) have a note,
@@ -487,10 +488,10 @@ alone at matched alert volume.
 
 The Stage 3 batch was re-run after a code review. The changes split into two
 kinds. Bug fixes correct a defect — the old number was wrong, and the rerun's
-is right. Post-hoc changes alter a judgement call that was defensible either
-way — the old run was not wrong, but the rerun uses a definition settled after
-seeing the first results, so its numbers are not directly comparable to the
-old run's on those two axes.
+is right. Changes made after the first run alter a judgement call that was
+defensible either way — the old run was not wrong, but these definitions were
+settled after the first run and fixed before the final rerun, so its numbers
+are not directly comparable to the old run's on those two axes.
 
 **Bug fixes** (the old output was incorrect):
 
@@ -507,9 +508,8 @@ old run's on those two axes.
   rather than "not recorded", so the auditor no longer reads an absent prior
   admission as missing data.
 
-**Changes made after the first run (fixed before the rerun)** (these
-definitions were settled after the first run and before the final rerun; the
-old run was defensible, but its numbers on these axes are not comparable):
+**Changes made after the first run** (fixed before the final rerun; the old
+run was defensible, but its numbers on these axes are not comparable):
 
 - `planned_return` was redefined to require a specific, scheduled inpatient
   admission within 30 days (e.g. an elective chemotherapy cycle or a staged
@@ -560,8 +560,10 @@ bit-for-bit reproducible.
 - Trained and evaluated on MIMIC-IV only (single US academic medical center)
 - Temporal and demographic generalization not validated
 - Not intended for real-time clinical use
-- **Population scope.** RQ1–RQ3 are evaluated on the notes-covered
-  subset of Stage 1's test partition, which is demographically distinct
+- **Population scope.** RQ1, RQ2 and the auditor's effect in RQ3 concern
+  the notes-covered subset of Stage 1's test partition (the RQ3 headline
+  comparison covers the full test partition, but the auditor can only change
+  decisions within this subset), which is demographically distinct
   from the excluded subset: older, sicker, and far more often an
   emergency admission (see "Selection bias" above). The readmission
   outcome rate itself is nearly balanced between the two groups, so this

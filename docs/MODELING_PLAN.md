@@ -11,7 +11,7 @@
 
 ## 1. What the literature does (and what it implies for us)
 
-**Readmission is a rare, imbalanced event.** On this project's own MIMIC-IV test partition, the unplanned 30-day readmission rate is **19.0%** (`docs/THESIS_NUMBERS.md`); heart-failure / disease-specific cohorts run higher. This dominates every design choice below.
+**Readmission is an imbalanced outcome.** On this project's own MIMIC-IV test partition, the unplanned 30-day readmission rate is **19.0%** (`docs/THESIS_NUMBERS.md`). This dominates every design choice below.
 
 **Performance ceilings are modest.** Classical ML on MIMIC structured data typically reports **AUROC ≈ 0.65–0.72** and **low AUPRC (≈ 0.10–0.20)**. We should not expect AUROC > 0.75 from structured data alone. The Stage 2 notes model is *not* positioned to beat that ceiling as a competing predictor — on the notes-covered test set it ties Stage 1 on AUROC (RQ1 is a null result). Its role is to provide an independent note-based read for measuring disagreement with Stage 1 (RQ1) and as a second input to the auditor (RQ2/RQ3), not to close an AUROC gap.
 

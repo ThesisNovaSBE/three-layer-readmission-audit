@@ -396,8 +396,8 @@ deliberately left as open decisions, not implemented — see §5.
   `test_stage3_batch.py` extended for the new fields. 121 passed, 1 skipped;
   pylint 10.00/10.
 
-**2026-08-28 (later):** evaluated an internal review's independent pipeline
-restructuring proposal against the current implementation (most of it
+**2026-08-28 (later):** evaluated an independent pipeline restructuring
+proposal from an internal review against the current implementation (most of it
 matched what had already been built, or restated §5's already-decided
 items); built the BUILD-NOW items from that evaluation, plus two decisions
 made at that point (keep blanket Stage 3 triggering + analyse conditional
@@ -540,7 +540,7 @@ end to end, after two more rounds of cluster troubleshooting.
 
 ---
 
-## 4. Deferred items and how they were closed
+## 4. Deferred items and their final status
 
 - ~~Retrain Stage 1~~ **Done (2026-09-05)** — 400-trial
   Optuna search, unplanned-readmission target, AUROC 0.7215. See
@@ -606,8 +606,9 @@ end to end, after two more rounds of cluster troubleshooting.
   far more often an emergency admission (SMD=0.73, the largest gap by a
   wide margin), more often discharged to a facility — but has a nearly
   balanced outcome rate (19.8% vs. 17.8%, SMD=0.053, below the
-  conventional 0.1 imbalance flag). RQ1–RQ3 are evaluated on a population
-  skewed toward older, sicker, emergency-admitted patients — a real scope
+  conventional 0.1 imbalance flag). RQ1, RQ2 and the auditor's effect in RQ3
+  concern a population skewed toward older, sicker, emergency-admitted
+  patients — a real scope
   caveat for the thesis text — but that skew is not an outcome-rate
   confound.
 
@@ -627,8 +628,8 @@ end to end, after two more rounds of cluster troubleshooting.
   done. The
   cost/benefit trade-off is reported as a measured result, not assumed.
 - **Operating point K.** Stays at `capacity_k = 0.15` (primary); 20%/10%/5%
-  remain secondary `capacity_report_points`, unchanged. An internal review's
-  proposal to make K=20% primary had no comparable justification to the
+  remain secondary `capacity_report_points`, unchanged. A proposal from an
+  internal review to make K=20% primary had no comparable justification to the
   clinical-capacity argument behind the existing 0.15 choice —
   not changed without new operational evidence.
 

@@ -206,7 +206,7 @@ def _control_arm_report(
 ) -> dict:
     """Stage 1 alone, selected to match the full system's alert volume.
 
-    The load-bearing comparison for RQ3 (colleague review, 2026-08-27):
+    The load-bearing comparison for RQ3 (internal review, 2026-08-27):
     without this, there is no answer to "did the cascade + audit add
     anything, or would tightening Stage 1's own threshold to the same alert
     budget have caught as much?" Distinct from compare_stages.py's matched-
@@ -703,7 +703,7 @@ def evaluate_pipeline(cfg: AppConfig) -> dict:
           f"excludes {int((~notes_mask).sum()):,} flagged-no-note admissions): "
           f"precision={notes_report['precision']:.3f}  recall={notes_report['recall']:.3f}")
 
-    # Control arm (colleague review, 2026-08-27): Stage 1 alone, thresholded
+    # Control arm (internal review, 2026-08-27): Stage 1 alone, thresholded
     # to the full system's own alert volume. Load-bearing for RQ3 -- without
     # it there is no answer to "did the cascade + audit add anything, or
     # would tightening Stage 1's threshold alone have caught as much at the

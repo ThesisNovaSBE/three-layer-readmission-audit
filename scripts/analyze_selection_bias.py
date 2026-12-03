@@ -1,6 +1,6 @@
 """Selection-bias check: does Stage 1's test partition differ systematically
-between admissions with a discharge note (the population RQ1–RQ3 are
-evaluated on) and those without (~40%)?
+between admissions with a discharge note (the population of the
+note-based analyses) and those without (~40%)?
 
 Uses ``has_discharge_note`` (src/data/features.py:build_features), which is
 computed directly against the real MIMIC-IV-Note file at feature-build time

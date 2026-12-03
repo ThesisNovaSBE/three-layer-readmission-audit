@@ -43,7 +43,7 @@ distinguishable from it. See `MODEL_CARD.md` for the full writeup.
 
 **`selection_bias_evaluation.json`** (added 2026-10-26) — does the
 ~60% of Stage 1's test partition with a discharge note (the population
-RQ1–RQ3 are evaluated on) differ systematically from the ~40% without
+of the note-based analyses) differ systematically from the ~40% without
 one? Yes, demographically: the notes-covered group is older, sicker,
 and far more often an emergency admission. No, in outcome rate: the
 readmission rate itself is nearly balanced between the two groups

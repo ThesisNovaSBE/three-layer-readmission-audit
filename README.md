@@ -354,7 +354,8 @@ flowchart LR
 ├── .env.example                 # Template for local MIMIC paths (copy to .env, gitignored)
 ├── setup_demo.py                # One-command demo (synthetic data)
 ├── setup_stage2.py              # Stage 2 fine-tuning runner
-│                                 # (Stage 3 has no setup script: on-demand only, src/stage3/pipeline.py)
+│                                 # (Stage 3 has no setup script: on-demand via src/stage3/pipeline.py,
+│                                 # batch via src/stage3/batch.py and scripts/slurm_stage3_*.sh)
 ├── api.py                       # FastAPI backend for the readmission prediction dashboard
 ├── train_stage2.sh              # Slurm job script for GWDG KISSKI A100 80GB
 ├── download_model.sh            # One-time: fetch Clinical-Longformer on the KISSKI login node
@@ -366,7 +367,8 @@ flowchart LR
 ├── frontend/                    # React + TS + Vite dashboard
 │   └── src/
 │       ├── components/          # PipelineDiagram, PatientTable, PatientModal
-│       └── data/mockPatients.ts # Synthetic demo patients
+│       ├── api.ts               # Fetch wrappers for the backend (BASE = "/api")
+│       └── types.ts             # TypeScript types for API responses (Patient, etc.)
 ├── src/
 │   ├── config.py                # Config loader (returns AppConfig)
 │   ├── config_schema.py         # Pydantic v2 AppConfig model tree
@@ -414,9 +416,9 @@ flowchart LR
 │       ├── models.py            # ExplanationResult (Pydantic)
 │       ├── attention.py         # Attention-span extraction, included in the prompt for every audited admission
 │       └── shap_extract.py      # SHAP feature extraction from Stage 1
-├── tests/                       # Unit & integration tests
+├── tests/                       # Unit tests (no MIMIC data required)
 ├── docs/
-│   ├── ARCHITECTURE.md          # Current pipeline design, read this first
+│   ├── ARCHITECTURE.md          # Pipeline design (§2) and dated development log
 │   ├── MODELING_PLAN.md         # Stage 1 modeling strategy
 │   ├── STAGE3_VALIDATION.md     # Human-annotator (Cohen's kappa) validation plan -- not carried out
 │   └── THESIS_NUMBERS.md        # Chapter 4 numbers, generated from committed result JSONs only
