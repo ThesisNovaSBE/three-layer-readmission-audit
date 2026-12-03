@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this code in academic work, please cite it as below."
 type: software
-title: "Triage and Verify: A Large Language Model as Auditor of Structured 30-Day Readmission Alerts in MIMIC-IV"
+title: "Second Opinion or Second Guess? A Large Language Model as Auditor of Thirty-Day Readmission Alerts"
 abstract: >
   A three-stage readmission screening pipeline that asks whether a language
   model can improve screening by reviewing the alerts of a structured model
@@ -26,22 +26,22 @@ authors:
     affiliation: Nova School of Business and Economics
     alias: schmitzkater
 version: "1.0.0"
-date-released: "2026-11-21"
+date-released: "2026-12-03"
 license: MIT
 repository-code: "https://github.com/ThesisNovaSBE/three-layer-readmission-audit"
 keywords:
-  - hospital readmission prediction
-  - clinical NLP
-  - discharge notes
+  - readmission prediction
+  - model auditing
+  - alert fatigue
   - MIMIC-IV
+  - MIMIC-IV-Note
+  - large language models
   - XGBoost
   - Clinical-Longformer
-  - LLM auditor
-  - explainability
   - SHAP
 preferred-citation:
   type: thesis
-  title: "Triage and Verify: A Large Language Model as Auditor of Structured 30-Day Readmission Alerts in MIMIC-IV"
+  title: "Second Opinion or Second Guess? A Large Language Model as Auditor of Thirty-Day Readmission Alerts"
   authors:
     - family-names: Iby
       given-names: Benjamin

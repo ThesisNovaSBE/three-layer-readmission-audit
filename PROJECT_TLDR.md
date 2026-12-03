@@ -1,6 +1,6 @@
 This is the single source of truth for project context. LLMs and teammates should read this file first before doing any work. Then read `docs/ARCHITECTURE.md` for the current pipeline design.
 
-# Triage and Verify: A Large Language Model as Auditor of Structured 30-Day Readmission Alerts in MIMIC-IV
+# Second Opinion or Second Guess? A Large Language Model as Auditor of Thirty-Day Readmission Alerts
 
 **Program:** M.Sc. Business Analytics, Nova SBE
 **Advisor:** Prof. Yufei Shen

@@ -1,4 +1,4 @@
-# Triage and Verify: A Large Language Model as Auditor of Structured 30-Day Readmission Alerts in MIMIC-IV
+# Second Opinion or Second Guess? A Large Language Model as Auditor of Thirty-Day Readmission Alerts
 
 > **LLMs/agents working in this repo MUST read `PROJECT_TLDR.md` and `docs/ARCHITECTURE.md` before starting work.**
 
@@ -318,6 +318,9 @@ The dashboard has two views:
 >
 > MIMIC-IV is governed by a PhysioNet Data Use Agreement.
 > The `data/` directory and all `.csv`/`.joblib`/model weight files are gitignored.
+> No patient data are included in this repository; both MIMIC-IV and MIMIC-IV-Note
+> require credentialed PhysioNet access and a signed Data Use Agreement to obtain.
+> See `CITATION.cff` for how to cite this work.
 
 ---
 
