@@ -1,7 +1,6 @@
 """EDA of the structured MIMIC-IV data, as the pipeline uses it.
 
-Every section answers a question the thesis has to be able to defend
-(see ``sessions/2026-11-06_session-37.md`` for the reasoning behind each):
+Every section answers a question the thesis has to be able to defend:
 
 ==========================  ==============================================
 Section                     Thesis question it answers

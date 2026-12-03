@@ -23,7 +23,7 @@ class ExplanationResult(BaseModel):
     taxonomy-violating output; the other fields still contain the raw inputs
     so the frontend can display the structured data even without a decision.
 
-    ``mitigating_grounds`` / ``aggravating_grounds`` (session 19): the two-
+    ``mitigating_grounds`` / ``aggravating_grounds``: the two-
     sided grounds taxonomy the model extracts from the note, each with its
     own verified quote — replaces the single free-choice
     ``primary_clinical_domain`` from the 2026-08-25 design. ``planned_return``

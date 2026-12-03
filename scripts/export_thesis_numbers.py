@@ -49,7 +49,7 @@ N_FEATURES = 55  # src/data/features.py: 17 base + 8 labs x 4 aggregates + 6 vit
 # GPU-hours from sacct (AllocTRES gres/gpu x Elapsed), measured 2026-11-22 for
 # all users of the project account since 2026-01-01 -- NOT from any JSON. Every
 # value is recorded in MODEL_CARD.md's "Total compute" line; the 221.37 "to
-# 4 Nov" subset was first computed in sessions/2026-11-04_session-36.md. The two
+# 4 Nov" subset is the earlier measurement. The two
 # combined figures are sums of repo-recorded components (shown inline). The
 # breakdowns reconcile: 104.84+6.34+3.44 = 114.62 (since 4 Nov);
 # 136.29+43.66+26.74+7.63+6.21+0.83 = 221.36 (~221.37, rounding); 221.37+114.62

@@ -1,4 +1,4 @@
-This is the single source of truth for project context. LLMs and teammates should read this file first before doing any work. Then read `docs/ARCHITECTURE.md` for the current pipeline design, then the most recent file in `sessions/` to see current state.
+This is the single source of truth for project context. LLMs and teammates should read this file first before doing any work. Then read `docs/ARCHITECTURE.md` for the current pipeline design.
 
 # Triage and Verify: A Large Language Model as Auditor of Structured 30-Day Readmission Alerts in MIMIC-IV
 
@@ -44,7 +44,7 @@ Full design detail (and what's implemented vs. still pending) lives in
 
 ### Stage 3 — Independent LLM Auditor — full run (rerun merged 2026-11-21)
 
-- Model: `google/medgemma-27b-text-it`, served locally via HF `transformers.generate()` + `lm-format-enforcer` (guided JSON decoding), `temperature=0` (pinned for reproducibility). Switched from Ollama/phi4-mini 2026-09-10 (batch run moved to cluster GPU hardware) and from vLLM 2026-09-15 (KISSKI's CUDA 12.8 driver ceiling proved incompatible with vLLM's kernel stack) — see `sessions/` for the full diagnosis.
+- Model: `google/medgemma-27b-text-it`, served locally via HF `transformers.generate()` + `lm-format-enforcer` (guided JSON decoding), `temperature=0` (pinned for reproducibility). Switched from Ollama/phi4-mini 2026-09-10 (batch run moved to cluster GPU hardware) and from vLLM 2026-09-15 (KISSKI's CUDA 12.8 driver ceiling proved incompatible with vLLM's kernel stack).
 - Input per patient: Stage 1 score + SHAP-ranked reasons, Stage 2 score, the discharge note (shown in full up to 20,000 characters; a longer note as its first 12,000 + last 8,000 characters with the middle omitted, `src/stage3/_notecap.py`; 795 / 8.0% exceeded the cap), and a pre-computed (not LLM-chosen) discordance mode
 - **MedGemma reaches its own independent `uphold`/`override`/`insufficient_evidence` decision** — it does not narrate or classify a decision Stage 2 already made
 - Discordance mode (`CONCORDANT` / `NOTE_MITIGATES` / `NOTE_AMPLIFIES`) is computed quantitatively from percentile-rank displacement of stage1_score vs. stage2_score within the flagged+noted cohort (`src/stage3/discordance.py:compute_discordance`) — not raw score subtraction, and never an LLM choice

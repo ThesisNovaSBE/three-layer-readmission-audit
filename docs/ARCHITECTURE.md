@@ -3,13 +3,9 @@
 **Last updated:** 2026-11-22 (reflects the Stage 3 rerun merged 2026-11-21 and
 the Chapter 4–6 documentation reconciliation; numbers trace to the committed
 JSONs via `docs/THESIS_NUMBERS.md`). This is the single current source of
-truth for the pipeline design. It supersedes `docs/archive/IMPLEMENTATION_PLAN.md`,
-`docs/THESIS_NARRATIVE.md`, and `docs/archive/SANITY_CHECK_2026-07-06.md` — the
-archived two are kept for history (each has a banner pointing here) but
-describe designs this project has since moved past; `THESIS_NARRATIVE.md`
-stays in `docs/` (not archived) since its storytelling framing is still
-needed for writing the thesis itself. If you are a new session picking up
-this project, read this file, then the latest `sessions/` entry.
+truth for the pipeline design. `docs/THESIS_NARRATIVE.md` stays alongside it
+since its storytelling framing is still needed for writing the thesis itself.
+If you are new to this project, read this file first.
 
 ---
 
@@ -17,9 +13,9 @@ this project, read this file, then the latest `sessions/` entry.
 
 Between 2026-07-31 and 2026-08-19 the Stage 3 design went through three
 undocumented-in-one-place iterations: (1) the original build had phi4-mini
-narrate Stage 1's own SHAP values — rejected in session 11 as "essentially
+narrate Stage 1's own SHAP values — rejected as "essentially
 SHAP explanation + LLM, a well-trodden pattern with no novel finding"; (2)
-the "Cross-Modal Discordance Analysis" replacement (session 11) had phi4-mini
+the "Cross-Modal Discordance Analysis" replacement had phi4-mini
 freely classify a 9-category discordance taxonomy from a raw
 `stage2_score - stage1_score` difference; (3) three separate planning
 artifacts (an evaluation critique, a Project Brief, and a Working Paper — all
@@ -30,10 +26,10 @@ approach in (3) was still arithmetically fragile (P1) even with shared
 calibration, because two different model families are not guaranteed to have
 equal residual miscalibration.
 
-Session 15 (2026-08-25) implemented the resolution: percentile-rank
+The 2026-08-25 revision implemented the resolution: percentile-rank
 displacement instead of raw subtraction, and phi4-mini returns its own
 uphold/override decision rather than narrating or classifying anyone else's.
-See that session log for the full reasoning trail.
+
 
 ---
 
@@ -59,7 +55,7 @@ See that session log for the full reasoning trail.
 
 - Plain `LongformerForSequenceClassification` fine-tuned on discharge notes
   only — **no structured features**. Clinical-Longformer backbone, 4096-token
-  window (changed from 2048 — session 14 measured 74% of discharge notes
+  window (changed from 2048 — a measurement found 74% of discharge notes
   exceeding 2048 tokens, median ~2,649; the 2048 setting was based on an
   earlier, since-corrected estimate).
 - **FusionLongformer (structured features + note, jointly trained) was
@@ -89,22 +85,21 @@ See that session log for the full reasoning trail.
 
 ### Stage 3 — MedGemma-27B via HF transformers + lm-format-enforcer (independent auditor)
 
-Rewritten 2026-08-25, extended 2026-08-28 (session 18) and 2026-08-28
-(session 19) (`src/stage3/explain.py`, `src/stage3/pipeline.py`,
+Rewritten 2026-08-25, extended 2026-08-28 (`src/stage3/explain.py`, `src/stage3/pipeline.py`,
 `src/stage3/models.py`). Serving switched from Ollama/phi4-mini to
-`google/medgemma-27b-text-it` 2026-09-10 (session 23), first via vLLM, then
+`google/medgemma-27b-text-it` 2026-09-10, first via vLLM, then
 to plain HF `transformers.generate()` + `lm-format-enforcer` 2026-09-15
 once KISSKI's CUDA 12.8 driver ceiling proved structurally incompatible
 with vLLM's flashinfer/CUTLASS kernels regardless of vLLM/torch version —
 see `config.yaml`'s `stage3.model_name` comment for the model/license
-comparison and `sessions/` for the full serving-mechanism diagnosis.
+comparison.
 Inputs: Stage 1's score + SHAP-ranked reasons,
 Stage 2's score, the discharge note itself (shown in full up to 20,000
 characters; a longer note as its first 12,000 + last 8,000 characters with the
 middle omitted, `src/stage3/_notecap.py` — not a 5-sentence attention summary),
 and a pre-computed discordance mode.
 
-**Grounds taxonomy (session 19), replacing the single free-choice
+**Grounds taxonomy, replacing the single free-choice
 `primary_clinical_domain`.** The LLM extracts a list of `mitigating_grounds`
 and `aggravating_grounds`, each with its own verbatim quote, from two fixed
 lists (`MITIGATING_GROUNDS`, `AGGRAVATING_GROUNDS` in `explain.py`) — fixed
@@ -119,7 +114,7 @@ decision; the two are not merged (also see `TARGET_COL_UNPLANNED` in
 `src/schemas.py`/`src/data/features.py`, which computes the same distinction
 at the label level, independently of Stage 3).
 
-**Two decisions, not one (session 19).** `decision_model` is the LLM's own
+**Two decisions, not one.** `decision_model` is the LLM's own
 independent uphold / override / insufficient_evidence judgment (not a
 narration of Stage 2's — Stage 2's score is evidence the auditor reasons
 over, not a decision it explains); this is what drives the final pipeline
@@ -140,15 +135,15 @@ fooled fallback" claim would be false: a hallucinated ground could still
 flip the deterministic decision, which is precisely the failure mode this
 whole mechanism exists to rule out.
 
-**Schema-constrained generation (session 19; serving mechanism changed
-session 23, changed again 2026-09-15, same guarantee preserved each time).**
+**Schema-constrained generation (serving mechanism changed 2026-09-10,
+changed again 2026-09-15, same guarantee preserved each time).**
 `call_llm` passes a JSON schema (`_LLMOutput.model_json_schema()`) as a
 guided-decoding constraint — originally to Ollama's `format=` parameter,
 then to vLLM's `GuidedDecodingParams`, now to `lm-format-enforcer`'s
 `prefix_allowed_tokens_fn` hook into plain HF `transformers.generate()`
 (the vLLM→lm-format-enforcer switch was forced by KISSKI's CUDA 12.8
 driver ceiling being structurally incompatible with vLLM's
-flashinfer/CUTLASS kernels — see `sessions/` for the diagnosis; not the
+flashinfer/CUTLASS kernels; not the
 generic `format="json"`) — this is what nearly eliminates malformed-JSON
 parse failures. The prompt
 was also reordered so the model emits
@@ -157,7 +152,7 @@ grounds/evidence *before* `decision` (previously `decision` was asked first)
 asking for decision first invited the model to invent justification to fit
 a decision already reached.
 
-`note_truncated` and `model_name` (session 19) are logged on every row —
+`note_truncated` and `model_name` are logged on every row —
 required groundwork for the (still-blocked, see §5) model-scale robustness
 arm, and for characterising the truncation-asymmetry question in §6.
 
@@ -247,7 +242,7 @@ improve thirty-day readmission screening?*
 
 All of the below required no model retraining and are already implemented.
 
-**Session 15 (2026-08-25):**
+**2026-08-25:**
 
 - `config.yaml` / `src/config_schema.py`: `stage2.max_seq_length` 2048→4096;
   `stage3.temperature` 0.3→0.0; new `stage1.threshold_strategy`,
@@ -268,14 +263,14 @@ All of the below required no model retraining and are already implemented.
   `ExplanationResult` schema (`decision`, `r1`, `r2`, `displacement`,
   `primary_clinical_domain`, `clinical_justification` replace the old
   `discordance_mode`-as-LLM-opinion / `primary_category` / `narrative`).
-- `data/processed/features.csv` rebuilt with the session-14 fixes (fixed
+- `data/processed/features.csv` rebuilt with the earlier fixes (fixed
   `admission_type_emergency` mapping, 3 new features, 521,191 rows).
 - `tests/`: `test_stage3_explain.py` rewritten for the new API (incl. a test
   that percentile-rank displacement is invariant to monotonic rescaling —
   the property raw subtraction lacks); `test_metrics.py` and
   `test_config.py` extended/updated.
 
-**Session 16 (2026-08-26):**
+**2026-08-26:**
 
 - **FusionLongformer dropped.** `src/stage2/{train,dataset,predict,_utils}.py`
   reverted to their pre-fusion versions (git commit `8a4af36`); `model.py`
@@ -306,11 +301,11 @@ All of the below required no model retraining and are already implemented.
   the all-cause label by default; using the unplanned variant is a future
   analysis, not automatic.
 - **Deleted `models/stage3_discordance_analysis.json`** (git-tracked,
-  produced by the pre-session-15 Stage 3 design; schema no longer matches
+  produced by the pre-2026-08-25 Stage 3 design; schema no longer matches
   the current code, and it demonstrated the exact P2 bug — `NOTE_AMPLIFIES`
   count exceeding `n_confirmed`). Recoverable from git history if needed.
 
-**Session 17 (2026-08-27):** built everything from the session-16 gap audit
+**2026-08-27:** built everything from the earlier gap audit
 that needed no GPU and no open decision.
 
 - **Population-wide Stage 2 scoring** — `src/stage2/predict.py`. New
@@ -322,7 +317,7 @@ that needed no GPU and no open decision.
   **Bug found while smoke-testing, not fully fixed:** running this module's
   CLI standalone (`python -m src.stage2.predict`, with or without `--all`)
   segfaults (SIGSEGV) on macOS ARM — confirmed pre-existing on the
-  pre-session-17 code too, not introduced today. Root cause: the same
+  pre-2026-08-27 code too, not introduced today. Root cause: the same
   MPS/XGBoost C-extension conflict documented elsewhere in this codebase
   (`api.py`, `setup_stage2.py`) — `joblib.load()`-ing the XGBoost artifact
   after torch has initialised crashes on Apple Silicon, and
@@ -380,7 +375,7 @@ that needed no GPU and no open decision.
   `test_evaluate_pipeline.py` (new); `test_stage3_explain.py` extended for
   the sweep. 108 passed, 1 skipped; pylint 10.00/10.
 
-**Session 18 (2026-08-28):** built the BUILD-NOW items from a colleague
+**2026-08-28:** built the BUILD-NOW items from a colleague
 review (control arm, evidence quoting, planned-return question) plus the
 narrative-doc rewrite; the colleague's other two items (retrain Stage 1,
 per-group context) and the user's own four open architecture questions were
@@ -402,11 +397,10 @@ deliberately left as open decisions, not implemented — see §5.
   "not_stated")` (§2, §6 above).
 - **Narrative docs rewritten** — `docs/THESIS_NARRATIVE.md`'s one-sentence
   summary, abstract, storyline options, and "if the professor asks" section,
-  plus the paste-ready session-start prompt and N5 literature-positioning
-  prompt in `docs/archive/SANITY_CHECK_2026-07-06.md`, no longer describe a
+  plus the paste-ready literature-positioning prompt, no longer describe a
   "high-recall screen" that a Stage 2 "second reader" "vetoes" — they now
   describe the capacity-constrained screen / independent second opinion /
-  independent auditor design this file has described since session 15.
+  independent auditor design this file has described since 2026-08-25.
   Abstract numbers replaced with a retrain-pending placeholder rather than
   the stale recall-floor figures (AUROC 0.706, recall 0.85) they previously
   carried.
@@ -414,11 +408,11 @@ deliberately left as open decisions, not implemented — see §5.
   `test_stage3_batch.py` extended for the new fields. 121 passed, 1 skipped;
   pylint 10.00/10.
 
-**Session 19 (2026-08-28):** evaluated a colleague's independent pipeline
+**2026-08-28 (later):** evaluated a colleague's independent pipeline
 restructuring proposal against the current implementation (most of it
-matched what session 18 had already built, or restated §5's already-decided
+matched what had already been built, or restated §5's already-decided
 items); built the BUILD-NOW items from that evaluation, plus two decisions
-made this session (keep blanket Stage 3 triggering + analyse conditional
+made at that point (keep blanket Stage 3 triggering + analyse conditional
 triggering post-hoc; keep K=0.15 primary) — see §5.
 
 - **Grounds taxonomy replacing `primary_clinical_domain`** —
@@ -460,7 +454,7 @@ triggering post-hoc; keep K=0.15 primary) — see §5.
   functions. 143 passed, 1 skipped; pylint 10.00/10; frontend `tsc --noEmit`
   clean.
 
-**Session 31 (2026-10-26):** closed out every open §4 item that needed no
+**2026-10-26:** closed out every open §4 item that needed no
 GPU/cluster time — pure local analysis on the already-committed Stage
 1/2/3 result files, after a freshness audit confirmed those files are
 internally consistent and match every number already committed in
@@ -496,7 +490,7 @@ internally consistent and match every number already committed in
   change to any previously-reported result.
 - **D1/D2/D3 validation-control CLI entry point built**
   (`scripts/run_validation_controls.py` + `scripts/
-  slurm_stage3_validation.sh`, new). Session 19's `run_blind_note_control`
+  slurm_stage3_validation.sh`, new). The `run_blind_note_control`
   / `run_no_stage2_control` / `check_self_agreement` (`src/stage3/
   batch.py`) existed as callable functions but were never wired to an
   actual entry point or run against the real model — this is that entry
@@ -509,14 +503,14 @@ internally consistent and match every number already committed in
   model loading itself took only 95 seconds per the job's own log).
   ~~Leading hypothesis, not yet confirmed: the schema-constrained
   decoder may behave pathologically when asked to extract quotes from a
-  note that says "not available."~~ **Wrong — see session 34. The job
+  note that says "not available."~~ **Wrong — see below. The job
   was never stuck; it completed successfully. A logging bug made it
   look stuck.**
 
-**Session 34 (2026-10-30):** resolved the D1/D2/D3 validation controls
+**2026-10-30:** resolved the D1/D2/D3 validation controls
 end to end, after two more rounds of cluster troubleshooting.
 
-- **The "4-hour stall" from session 31 was never a stall.** An isolated,
+- **The "4-hour stall" noted earlier was never a stall.** An isolated,
   single-patient timing test (job 16947546) ran all three conditions
   cleanly: NORMAL=212.1s (includes a one-time ~87s model load),
   D2 no-Stage-2=109.4s, D1 blind-note=69.5s — blind-note was the
@@ -561,17 +555,16 @@ end to end, after two more rounds of cluster troubleshooting.
 ## 4. What is explicitly deferred (not done yet)
 
 Everything in this section needs either GPU/compute time or an explicit
-decision — the code to run once either is resolved already exists as of
-session 17.
+decision — the code to run once either is resolved already exists.
 
-- ~~Retrain Stage 1~~ **Done (2026-09-05, session 22/23)** — 400-trial
+- ~~Retrain Stage 1~~ **Done (2026-09-05)** — 400-trial
   Optuna search, unplanned-readmission target, AUROC 0.7215. See
   `MODEL_CARD.md`.
-- ~~Retrain Stage 2~~ **Done (2026-09-09/10, session 23)** — 4096 tokens,
+- ~~Retrain Stage 2~~ **Done (2026-09-09/10)** — 4096 tokens,
   corrected age-group oversampling, unplanned target. See `MODEL_CARD.md`.
-- ~~Run `predict_stage2_all` at full scale~~ **Done (session 23)** — real
+- ~~Run `predict_stage2_all` at full scale~~ **Done** — real
   population-wide scores exist in `models/stage2_results_all.csv`.
-- ~~Run `compare_stages.py`~~ **Done (session 23)** — first real RQ1
+- ~~Run `compare_stages.py`~~ **Done** — first real RQ1
   numbers: Stage 1 AUROC 0.7093 vs. Stage 2 AUROC 0.7102, a null result
   (see `MODEL_CARD.md`). The headline-denominator decision below (notes-
   covered subset as headline) still needs explicit confirmation before this
@@ -611,19 +604,17 @@ session 17.
 - **N1 ablation runner** (5+ arms) beyond the two-arm RQ1 comparison
   `compare_stages.py` already covers — not yet written. The single most
   load-bearing arm, L1-at-matched-capacity, no longer needs a separate
-  runner: `evaluate_pipeline.py:_control_arm_report` (session 18,
-  2026-08-28) computes it inline as part of every pipeline evaluation.
-- ~~Bootstrap CIs not yet in `evaluate_pipeline.py`~~ **Done (2026-10-26,
-  session 31)** — `_add_precision_recall_ci` (patient-clustered, 1000
+  runner: `evaluate_pipeline.py:_control_arm_report` (2026-08-28) computes it inline as part of every pipeline evaluation.
+- ~~Bootstrap CIs not yet in `evaluate_pipeline.py`~~ **Done (2026-10-26)** — `_add_precision_recall_ci` (patient-clustered, 1000
   resamples) now covers all four pipeline arms, including `notes_cohort`
   (rerun: precision=0.441 [0.426, 0.456], recall=0.215 [0.201, 0.228]) and
   `conditional_triggering` (rerun: precision=0.437 [0.422, 0.456],
   recall=0.336 [0.317, 0.356]) — fixing a real resampling-performance bug
-  in `bootstrap.py` along the way (see §3, session 31).
+  in `bootstrap.py` along the way (see §3).
 - Feature audit (vitals missingness, lab itemid validation against
   `d_labitems`) — not touched.
 - ~~Included-vs-excluded (notes-covered vs. not) selection-bias table~~
-  **Done (2026-10-26, session 31)** — `scripts/analyze_selection_bias.py`.
+  **Done (2026-10-26)** — `scripts/analyze_selection_bias.py`.
   Real result: the notes-covered subset of Stage 1's test partition
   (60.2%, n=62,759) is clinically distinct from the excluded 39.8%
   (n=41,483) — older (59.7 vs. 52.1), sicker (Charlson 2.24 vs. 1.43),
@@ -639,7 +630,7 @@ session 17.
 
 ## 5. Decisions still needed (blocking, not just deferred)
 
-**Resolved 2026-08-28 (session 19):**
+**Resolved 2026-08-28:**
 
 - **Conditional Stage 3 triggering.** Kept blanket (audit every flagged,
   note-covered admission) as the execution mode — `run_batch_audit`'s
@@ -653,7 +644,7 @@ session 17.
 - **Operating point K.** Stays at `capacity_k = 0.15` (primary); 20%/10%/5%
   remain secondary `capacity_report_points`, unchanged. A colleague's
   proposal to make K=20% primary had no comparable justification to the
-  clinical-capacity argument behind the existing 0.15 choice (session 15) —
+  clinical-capacity argument behind the existing 0.15 choice —
   not changed without new operational evidence.
 
 - ~~Which model runs Stage 3's robustness arm, and is a cloud API even
@@ -663,7 +654,7 @@ session 17.
   The original full run across all 9,899 flagged-and-noted admissions
   took 6 days of wall-clock cluster time. A second run at that cost is
   not affordable within the thesis timeline, and nothing about the
-  already-validated D1/D2/D3 results (session 34) suggests the primary
+  already-validated D1/D2/D3 results suggests the primary
   model is behaving unreliably in a way that would make a second model
   the more urgent use of remaining cluster time. The cloud-API question
   (MIMIC-IV/MIMIC-IV-Note are governed by a PhysioNet Data Use
@@ -671,7 +662,7 @@ session 17.
   very likely restricted without a specific agreement) is moot now that
   the arm itself is not being run. `stage3.robustness_model` stays
   `null`; this is a closed decision, not a deferred one.
-**Resolved 2026-10-30 (user decision, after reviewing session 31's new
+**Resolved 2026-10-30 (user decision, after reviewing the new
 findings):**
 
 - **RQ1's headline comparison denominator.** Confirmed: the headline RQ1
@@ -704,7 +695,7 @@ findings):**
   note text already competing for the model's attention under a hard
   token budget — more raw input is not obviously more signal; (2) more
   importantly, this risks drifting back toward the exact design this
-  project already rejected in session 11 (§1 above): an LLM narrating a
+  project already rejected (§1 above): an LLM narrating a
   structured model's own SHAP values, "a well-trodden pattern with no
   novel finding." SHAP-ranked strings keep Stage 3 doing what it's
   actually for — an independent audit grounded in the clinical note — not
@@ -756,7 +747,7 @@ findings):**
   all-cause to this column). Stage 3's `planned_return` field (added
   2026-08-28, §2 above) now gives an LLM-extracted, note-based answer to
   the same question at audit time. ~~The two are not yet cross-checked
-  against each other~~ **Done (2026-10-26, session 31,
+  against each other~~ **Done (2026-10-26,
   `scripts/analyze_planned_return_crosscheck.py`) — and the finding is
   not reassuring.** Restricted to Stage-3-audited patients who were
   actually readmitted within 30 days (n=4,402, the only population where
@@ -784,11 +775,11 @@ findings):**
   `split_xy()`, every Stage 2 module) follows it automatically.
 - Truncation asymmetry between Stage 2 (4096 tokens) and Stage 3 (20,000-char
   cap; a longer note shown as its first 12,000 + last 8,000 characters, middle
-  omitted — `src/stage3/_notecap.py`) is much smaller than before session 15
+  omitted — `src/stage3/_notecap.py`) is much smaller than before 2026-08-25
   but not eliminated for pathologically long notes.
 - `training-changes` is still unmerged into `main` (44+ commits ahead as of
-  session 15). Nothing in this doc addresses that — it's a repo-hygiene
+  2026-08-25). Nothing in this doc addresses that — it's a repo-hygiene
   decision (merge vs. formally adopt as the working branch), not a code fix.
 - Frontend (`frontend/src/`) still assumes the old "Stage 2 gates the
-  patient list" model independently of the backend (see session 17 note in
+  patient list" model independently of the backend (see the note in
   §3) — needs its own pass with an actual browser check, not covered here.

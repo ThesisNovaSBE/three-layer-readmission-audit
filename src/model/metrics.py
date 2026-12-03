@@ -93,7 +93,7 @@ def select_threshold_for_capacity(y_score: np.ndarray, capacity_k: float) -> flo
     resulting alert volume. A capacity constraint answers a different,
     deployable question directly: "given a transitional-care team that can
     follow up on K% of discharges, who are the highest-risk K%?" This is the
-    primary Stage 1 operating-point policy as of session 15 (2026-08-25);
+    primary Stage 1 operating-point policy as of 2026-08-25;
     ``select_threshold_for_recall`` is retained for comparability with prior
     literature, which mostly reports recall-floor operating points.
 
@@ -167,8 +167,7 @@ def full_report(
     """Return a complete evaluation report dict.
 
     ``operating_point`` is evaluated at ``threshold`` — the model's primary,
-    already-selected operating point (capacity-constrained as of session 15,
-    2026-08-25; see ``select_threshold_for_capacity``). ``recall_tradeoff`` is
+    already-selected operating point (capacity-constrained as of 2026-08-25; see ``select_threshold_for_capacity``). ``recall_tradeoff`` is
     reported for comparability with prior literature. ``capacity_tradeoff`` is
     reported when ``capacity_points`` is given, independent of which policy
     produced ``threshold``.

@@ -41,7 +41,7 @@ try:
     # Found 2026-08-27, NOT FULLY FIXED: running this module's CLI standalone
     # (`python -m src.stage2.predict`, with or without --all) segfaults
     # (SIGSEGV, exit 139) on macOS ARM. Confirmed pre-existing and
-    # reproducible on the pre-session-17 code too -- not introduced by
+    # reproducible on the earlier code too -- not introduced by
     # today's refactor. Root cause is the MPS/XGBoost C-extension conflict
     # documented elsewhere in this codebase (api.py, setup_stage2.py):
     # torch's C extensions initialise at import time, and joblib.load()-ing

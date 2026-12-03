@@ -99,8 +99,7 @@ the concordant and discordant subgroups. By F2, Stage 3 underperforms
 Stage 1 alone in **both** subgroups, more so on discordant cases — see
 `MODEL_CARD.md` and `scripts/analyze_discordance_subgroups.py`.
 
-A prior `stage3_discordance_analysis.json` snapshot was removed earlier
-(session 16) because its schema predated the current Stage 3 design
+A prior `stage3_discordance_analysis.json` snapshot was removed earlier because its schema predated the current Stage 3 design
 (percentile-rank displacement, uphold/override decision — see
 `docs/ARCHITECTURE.md` §2) and no longer matched the code that would
 produce a new one; no replacement was needed once `pipeline_evaluation.json`

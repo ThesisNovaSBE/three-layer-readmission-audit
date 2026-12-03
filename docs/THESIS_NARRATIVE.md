@@ -14,9 +14,7 @@
 > to give Prof. Shen as a preview.
 >
 > Companion docs: `PROJECT_TLDR.md` (what we built) · `docs/ARCHITECTURE.md`
-> (current state, including the now-real RQ1–RQ3 results) ·
-> `docs/archive/SANITY_CHECK_2026-07-06.md` (historical — what needed
-> fixing as of 2026-07-06; most of it is resolved now, see `sessions/`).
+> (current state, including the now-real RQ1–RQ3 results).
 
 ---
 
@@ -171,7 +169,7 @@ contribute, and do it with small, local, fairness-audited models."*
 > placeholder. Stage 1 and Stage 2 are both retrained (`MODEL_CARD.md`); the full Stage 3
 > batch run, the RQ1–RQ3 comparisons, the subgroup analysis, and the four validation controls (done)
 > confirming the auditor genuinely uses its inputs are all complete
-> (`docs/ARCHITECTURE.md` §3, session 34). The body below states the actual findings
+> (`docs/ARCHITECTURE.md` §3). The body below states the actual findings
 > directly rather than posing them as open questions, since they no longer are.
 
 > **An LLM Auditor for Hospital Readmission Alerts: Independent Verification Beyond

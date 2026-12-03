@@ -304,7 +304,7 @@ def _eval_stage2(
 ) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
     """Load Stage 2 results for the test partition and compute evaluation report.
 
-    C9 fallback (session 15, 2026-08-25): ~37% of Stage 1-flagged patients have
+    C9 fallback (2026-08-25): ~37% of Stage 1-flagged patients have
     no discharge note and therefore no Stage 2 score. The old pipeline_pred
     silently scored these as negative (0), which is wrong — they were never
     seen by Stage 2 at all, so Stage 1's own flag is the only available
@@ -370,8 +370,7 @@ def _apply_stage3_decisions(
     """Overlay Stage 3's decision onto the final prediction, where available.
 
     Per docs/ARCHITECTURE.md, the pipeline's final prediction should be
-    Stage 3's own uphold/override decision (``decision_model`` — session 19
-    renamed this from ``decision``), not Stage 2's confirm/reject threshold
+    Stage 3's own uphold/override decision (``decision_model`` — renamed from ``decision``), not Stage 2's confirm/reject threshold
     — Stage 2's score is evidence Stage 3 reasons over, not the final word.
     Requires a batch Stage 3 run (``src/stage3/batch.py``); where it doesn't
     cover an admission (not flagged, no note, an ``annotation_failed``
@@ -721,7 +720,7 @@ def evaluate_pipeline(cfg: AppConfig) -> dict:
         control_report,
     )
 
-    # Conditional-triggering post-hoc analysis (session 19): what discordant-
+    # Conditional-triggering post-hoc analysis: what discordant-
     # only Stage 3 triggering would have cost/saved, computed from the real
     # blanket run -- does not change how the blanket run itself was targeted.
     conditional_report = _conditional_triggering_report(
@@ -744,7 +743,7 @@ def evaluate_pipeline(cfg: AppConfig) -> dict:
             "partition are out-of-sample for Stage 2. 'pipeline.full_cohort' "
             "is the primary, deployable number (100% of test admissions; "
             "flagged-no-note patients fall back to the Stage 1 flag per the "
-            "C9 fix, session 15 2026-08-25). 'pipeline.notes_cohort' excludes "
+            "C9 fix, 2026-08-25). 'pipeline.notes_cohort' excludes "
             "flagged-no-note admissions and must always be reported alongside "
             "full_cohort, never alone. The final prediction is Stage 3's "
             "uphold/override decision wherever a batch Stage 3 run covers the "

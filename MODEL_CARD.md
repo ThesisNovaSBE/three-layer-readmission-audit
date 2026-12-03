@@ -7,8 +7,7 @@
 > day, see `docs/ARCHITECTURE.md` §6) on the full real MIMIC-IV dataset
 > (n=521,191). Stage 2 (2026-09-09/10): retrained under the corrected
 > unplanned-label + rebalanced age-group targets + 4096-token window,
-> including a calibration-staleness bug found and fixed mid-session (see
-> `sessions/2026-09-13_session-23.md`) — the numbers below are from
+> including a calibration-staleness bug found and fixed before scoring — the numbers below are from
 > *after* that fix, not the initial (miscalibrated) run. Both on GWDG
 > KISSKI (A100 80GB). Stage 3 has switched from Ollama/phi4-mini to
 > MedGemma-27B-text-it (2026-09-10), served via plain HF transformers +
@@ -106,7 +105,7 @@ trees used for prediction** [`models/stage1_xgboost.joblib`:
 Trained on 141,767 age-stratified notes (real per-band availability came in
 lower than the config's targets across the board — every positive-label
 cell hit the "use all available" fallback; see `config.yaml`'s
-`age_group_train_targets` comment and `sessions/2026-09-13_session-23.md`).
+`age_group_train_targets` comment).
 `EarlyStoppingCallback` (patience=3) stopped training at ~1.02 of the
 configured 10 epochs once validation AUPRC peaked — Val AUPRC=0.372,
 AUROC=0.704. A calibration-staleness bug (reused a pre-existing calibration
@@ -157,7 +156,7 @@ check reports much lower ECE on the full notes-covered test set — see RQ2.)
 41-55 33,685 (20.4%), 56-70 46,402 (20.2%), 70+ 37,273 (22.0%). Six age×label
 cells fell short of their configured target counts: all four readmitted cells
 by 41-42%, 41-55_0 by 8%, and 56-70_0 by 6%. Cause: the targets were derived
-from the whole Stage 1 training partition (`sessions/2026-09-04_session-22.md`),
+from the whole Stage 1 training partition,
 but sampling draws only from the 60% fine-tuning split, so the intended
 28.6–32.6% readmitted share was never reachable and the realised share is
 20.5%.
@@ -170,9 +169,8 @@ re-derives from the 20.5% readmitted share: (1 − 0.205) / 0.205 = 3.88].
 0.1) [`models/stage2_longformer_best/training_args.bin`: `optim`,
 `lr_scheduler_type`].
 
-**Compute**: final run ~15.7 h [`sessions/2026-09-13_session-23.md`]; ~44
-GPU-hours including failed runs (43.66 h) [sacct AllocTRES, computed
-2026-11-04, `sessions/2026-11-04_session-36.md`].
+**Compute**: final run ~15.7 h; ~44 GPU-hours including failed runs
+(43.66 h) [sacct AllocTRES, computed 2026-11-04].
 
 ### RQ1 — Do the structured and note-based models disagree on individual alerts?
 
@@ -339,10 +337,8 @@ generation Ollama's `format=` provided), then to plain HF
 `prefix_allowed_tokens_fn` on 2026-09-15 — same schema-constrained-JSON
 guarantee, different serving mechanism — after KISSKI's CUDA 12.8 driver
 ceiling proved structurally incompatible with vLLM's flashinfer/CUTLASS
-kernels regardless of vLLM/torch version (see `sessions/` for the full
-diagnosis). MedGemma is the only evaluated candidate benchmarked directly
-on MIMIC-IV-style reasoning; see `sessions/2026-09-13_session-23.md` and
-`config.yaml`'s `stage3.model_name` comment for the full model comparison
+kernels regardless of vLLM/torch version. MedGemma is the only evaluated candidate benchmarked directly
+on MIMIC-IV-style reasoning; see `config.yaml`'s `stage3.model_name` comment for the full model comparison
 and license check. Available both on-demand (one patient per call, via the
 API) and in batch (`src/stage3/batch.py`, every Stage 1-flagged,
 note-covered admission) — the full batch run (rerun merged 2026-11-21)
@@ -460,7 +456,7 @@ a time.
 > `sample_hadm_ids` — no admission identifiers appear in any git-tracked file.
 > The 30 sample identifiers that an earlier committed copy carried were removed,
 > and the git history was rewritten on 22 Nov 2026 to purge them from all past
-> commits (see `docs/HISTORY_CLEANUP.md`). Run
+> commits. Run
 > `python -m scripts.check_results_no_identifiers <file>` before committing any
 > result file; the guard rejects a file while identifiers are present.
 

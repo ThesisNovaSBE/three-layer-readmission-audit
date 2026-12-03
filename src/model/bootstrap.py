@@ -7,7 +7,7 @@ the resample understates variance for patients who appear more than once.
 Falls back to admission-level resampling when no groups are given.
 
 No metric currently reported anywhere in this codebase has a confidence
-interval attached (remediation review task 0.6, still open as of session 15).
+interval attached (remediation review task 0.6).
 This module exists so that gap can be closed by wrapping existing metric
 functions (``auroc``, ``auprc``, ``operating_point``'s components, etc.)
 rather than reimplementing resampling logic per metric.

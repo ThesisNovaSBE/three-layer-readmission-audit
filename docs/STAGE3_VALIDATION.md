@@ -25,7 +25,7 @@
 > The two tracks answer different questions, and this one is not substituted by
 > the other.
 >
-> **Partly superseded 2026-08-25, re-targeted 2026-08-28 (session 19).** As
+> **Partly superseded 2026-08-25, re-targeted 2026-08-28.** As
 > of the current `src/stage3/explain.py`, the LLM no longer chooses the
 > discordance mode — that is computed quantitatively (percentile-rank
 > displacement; see `docs/ARCHITECTURE.md`), so there is nothing there to

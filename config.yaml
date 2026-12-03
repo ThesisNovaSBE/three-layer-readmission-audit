@@ -96,10 +96,10 @@ stage2:
   model_name: "models/clinical_longformer"
 
   # ── Sequence length ──
-  # 4096 is Clinical-Longformer's native window (Li et al. 2022). Session 14
-  # (2026-08-10) measured actual note length and found 74% of discharge notes
+  # 4096 is Clinical-Longformer's native window (Li et al. 2022). A 2026-08-10 measurement of actual
+  # note length found 74% of discharge notes
   # exceed 2048 tokens (median ~2,649) — the earlier "2048 covers ~100% of the
-  # average note" estimate (session 9) was based on a since-corrected figure.
+  # average note" estimate was based on a since-corrected figure.
   # 4096 lets the large majority of notes fit without head+tail truncation.
   # Requires GPU. For CPU fallback set to 512 (expect degraded 70+ performance).
   max_seq_length: 4096
@@ -191,7 +191,7 @@ stage2:
 # longer binding on cluster GPU hardware). Chosen over Qwen2.5-32B-Instruct
 # (clean Apache-2.0 fallback, no license ambiguity) because MedGemma is the
 # only candidate benchmarked directly on MIMIC-IV-style reasoning
-# (AgentClinic-MIMIC-IV), where it beat base Gemma 3 27B -- see session log.
+# (AgentClinic-MIMIC-IV), where it beat base Gemma 3 27B.
 # License: Health AI Developer Foundations terms
 # (https://developers.google.com/health-ai-developer-foundations/terms) --
 # checked 2026-09-10, permits this academic/research use (the Prohibited
@@ -201,11 +201,10 @@ stage2:
 # MODEL_CARD.md's Limitations).
 # Served via plain HF transformers.generate() + lm-format-enforcer for
 # guided/structured JSON decoding. Mechanism history: Ollama's format=
-# (session 15) -> vLLM's GuidedDecodingParams (2026-09-10, for cluster
+# -> vLLM's GuidedDecodingParams (2026-09-10, for cluster
 # batch throughput) -> this (2026-09-15, after KISSKI's CUDA 12.8 driver
 # ceiling proved structurally incompatible with vLLM's flashinfer/CUTLASS
-# kernels regardless of vLLM/torch version -- see sessions/ for the full
-# diagnosis). The schema-constrained-JSON guarantee is preserved across
+# kernels regardless of vLLM/torch version). The schema-constrained-JSON guarantee is preserved across
 # every switch. Compute nodes have no internet -- model must be
 # pre-downloaded on the login node first, see download_stage3_model.sh.
 stage3:
@@ -231,7 +230,7 @@ stage3:
   # Pinned at 0 for reproducibility. Uphold/override is the primary outcome
   # variable for RQ2 — a stochastic auditor makes NRI a sample from a
   # distribution rather than a fixed, reportable quantity. Do not change this
-  # for evaluation runs (session 15, 2026-08-25).
+  # for evaluation runs (2026-08-25).
   temperature: 0.0
   attention_extraction: true     # extract Longformer attention spans (requires fine-tuned model)
   top_attention_sentences: 5     # sentences extracted per patient from attention weights
@@ -248,8 +247,7 @@ stage3:
   # 40 min for 10 patients extrapolates to weeks for the full ~9,800-
   # admission run). 4 chosen after a VRAM sweep on 2026-09-21 (A100 80GB):
   # 8 and 12 ran out of memory (at batch_size=8, ~547 MB free vs ~1.9 GB
-  # needed), so 4 was kept for the final run. See
-  # sessions/2026-09-21_session-25.md.
+  # needed), so 4 was kept for the final run.
   generation_batch_size: 4
 
 # ── Output ──

@@ -1,8 +1,8 @@
 """Stage 3 validation controls (D1 blind-note, D2 no-Stage-2, D3
 self-agreement) on a deliberate sample of the completed batch run.
 
-Session 19 added ``run_blind_note_control`` / ``run_no_stage2_control`` /
-``check_self_agreement`` (``src/stage3/batch.py``) as diagnostics, callable
+``run_blind_note_control`` / ``run_no_stage2_control`` /
+``check_self_agreement`` (``src/stage3/batch.py``) are diagnostics, callable
 directly but never wired to a CLI entry point or actually run at scale --
 this is that entry point. Per those functions' own docstrings, this is a
 diagnostic on a deliberate sample (tens to low hundreds), not a second

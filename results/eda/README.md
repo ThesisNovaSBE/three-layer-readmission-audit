@@ -3,8 +3,7 @@
 Aggregate-only EDA of the data **exactly as the pipeline uses it**. The
 cohort is rebuilt from raw tables with the pipeline's own
 `compute_readmission_label` / `build_features` and asserted equal to the
-model cohort (521,191 admissions). Reasoning and design decisions are in
-`sessions/2026-11-06_session-37.md`.
+model cohort (521,191 admissions).
 
 **Regenerate:** `python -m src.eda.structured` (~1 min once cached) and
 `python -m src.eda.notes` (~45 min the first time, then cached). The

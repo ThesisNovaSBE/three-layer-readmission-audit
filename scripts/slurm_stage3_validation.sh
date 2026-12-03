@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=12:00:00
-# D1/D2/D3 validation controls (session 19's run_blind_note_control /
+# D1/D2/D3 validation controls (run_blind_note_control /
 # run_no_stage2_control / check_self_agreement, never run at scale before
 # this script existed) on a deliberate sample -- NOT a second full batch
 # run.

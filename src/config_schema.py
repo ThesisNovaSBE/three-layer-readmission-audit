@@ -141,8 +141,7 @@ class Stage3Config(BaseModel):
     # HF transformers.generate() + lm-format-enforcer for guided/structured
     # JSON decoding (switched from vLLM 2026-09-15: KISSKI's CUDA 12.8
     # driver ceiling is structurally incompatible with vLLM's
-    # flashinfer/CUTLASS kernels regardless of vLLM/torch version -- see
-    # sessions/ for the full diagnosis. Previously Ollama, switched
+    # flashinfer/CUTLASS kernels regardless of vLLM/torch version. Previously Ollama, switched
     # 2026-09-10, then vLLM, switched 2026-09-15).
     robustness_model: str | None = None
     temperature: float = 0.0

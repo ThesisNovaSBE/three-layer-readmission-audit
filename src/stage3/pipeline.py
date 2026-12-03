@@ -315,7 +315,7 @@ def _prepare_patient(
                         ``cfg.stage3.model_name``. Pass
                         ``cfg.stage3.robustness_model`` to run the same
                         patient through the scale-robustness arm instead.
-        suppress_note:  blind-note validation control (session 19 Phase D1)
+        suppress_note:  blind-note validation control
                         — withhold the discharge note (and attention spans)
                         from the prompt. The returned result still reports
                         the real stage1_score/stage2_score/etc. for
@@ -376,7 +376,7 @@ def _prepare_patient(
         displacement_pp=cfg.stage3.discordance_displacement_pp,
     )
 
-    # Validation controls (session 19): what the LLM is SHOWN differs; what
+    # Validation controls: what the LLM is SHOWN differs; what
     # gets reported (stage1/stage2 scores, discordance) stays the real
     # values, so the control's output is comparable to the real audit of the
     # same patient. suppress_note also blanks note_text end to end (prompt
@@ -475,7 +475,7 @@ def explain_patient(
                         (optional).
         model_name:     local model path to audit with. Defaults to
                         ``cfg.stage3.model_name``.
-        suppress_note:  blind-note validation control (session 19 Phase D1).
+        suppress_note:  blind-note validation control.
         suppress_stage2: no-Stage-2 validation control (Phase D2).
 
     Returns:

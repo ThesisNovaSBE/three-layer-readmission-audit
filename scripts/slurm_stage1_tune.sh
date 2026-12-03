@@ -8,9 +8,9 @@
 # diagnose_cluster.sh (2026-08-29 fix) -- this script previously guessed at
 # a separate "Grete"/a100 partition and anaconda3/thesis env that don't
 # match this project's actual cluster setup (there is only the kisski
-# partition; session 11's cluster log confirms module load miniforge3 +
+# partition; the cluster log confirms module load miniforge3 +
 # conda activate thesis-env). That mismatch was flagged but left unfixed
-# in session 21 pending confirmation -- confirmed now via the other two
+# pending confirmation -- confirmed now via the other two
 # scripts, so fixed here rather than risking a wasted submission.
 #
 # Measured wall time (job 15700645, 2026-09-02): 140/400 trials in ~7.5h with

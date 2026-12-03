@@ -29,7 +29,7 @@ produce on its own:
 Also runs the discordance-threshold sensitivity sweep (``--sweep``) over an
 existing batch result — see :func:`src.stage3.explain.sweep_discordance_thresholds`.
 
-Session 19 added three diagnostic functions, none wired into the default
+Three diagnostic functions are not wired into the default
 ``run_batch_audit`` path (call them directly, on a deliberate sample —
 they are not CLI-default modes):
 
@@ -740,7 +740,7 @@ def run_sensitivity_sweep(
     return sweep
 
 
-# ── Validation controls (session 19, Phase D1/D2) ───────────────────────────
+# ── Validation controls (Phase D1/D2) ───────────────────────────
 
 def _run_control(
     cfg: AppConfig,
@@ -782,7 +782,7 @@ def run_blind_note_control(
     feature_matrix: pd.DataFrame | None = None,
     model_name: str | None = None,
 ) -> pd.DataFrame:
-    """Blind-note validation control (session 19 Phase D1).
+    """Blind-note validation control (Phase D1).
 
     Reruns :func:`explain_patient` for each ``hadm_id`` with the discharge
     note withheld from the LLM. If ``decision_model`` barely changes versus
@@ -792,8 +792,7 @@ def run_blind_note_control(
     blinded run's output; join the result on ``hadm_id`` against an
     existing ``stage3_batch_results.csv`` to compare decision distributions.
 
-    Run via ``scripts/run_validation_controls.py`` (session 34,
-    2026-10-30) on n=150: ``decision_model`` returned
+    Run via ``scripts/run_validation_controls.py`` (2026-10-30) on n=150: ``decision_model`` returned
     ``insufficient_evidence`` on 150/150 blinded admissions, versus 0/150
     in the real run on the same admissions. The auditor does not guess
     uphold/override without the note — see
@@ -827,7 +826,7 @@ def run_no_stage2_control(
     feature_matrix: pd.DataFrame | None = None,
     model_name: str | None = None,
 ) -> pd.DataFrame:
-    """No-Stage-2 validation control (session 19 Phase D2).
+    """No-Stage-2 validation control (Phase D2).
 
     Same mechanism as :func:`run_blind_note_control`, withholding Stage 2's
     score and the discordance section instead of the note — tests whether
@@ -835,8 +834,7 @@ def run_no_stage2_control(
     of whether Stage 2 beats Stage 1 on discrimination metrics alone
     (docs/ARCHITECTURE.md §5 item 2).
 
-    Run via ``scripts/run_validation_controls.py`` (session 34,
-    2026-10-30) on n=40: 82.5% decision agreement with the real run.
+    Run via ``scripts/run_validation_controls.py`` (2026-10-30) on n=40: 82.5% decision agreement with the real run.
     Withholding Stage 2's evidence flips the decision on 7/40 admissions,
     shifting toward more uphold calls — Stage 2's score measurably
     influences the audit without dominating it. See
@@ -849,7 +847,7 @@ def run_no_stage2_control(
     )
 
 
-# ── Self-agreement check (session 19, Phase D3) ─────────────────────────────
+# ── Self-agreement check (Phase D3) ─────────────────────────────
 
 def check_self_agreement(
     cfg: AppConfig,
@@ -860,11 +858,11 @@ def check_self_agreement(
     feature_matrix: pd.DataFrame | None = None,
     model_name: str | None = None,
 ) -> dict:
-    """Self-agreement check (session 19 Phase D3).
+    """Self-agreement check (Phase D3).
 
     Calls :func:`explain_patient` TWICE per admission. Temperature is
     pinned at 0 (``cfg.stage3.temperature``) for reproducibility. Verified
-    against the real MedGemma-27B model (session 34, 2026-10-30, via
+    against the real MedGemma-27B model (2026-10-30, via
     ``scripts/run_validation_controls.py``): 100% agreement on both
     ``decision_model`` and ``decision_rule`` across 30 admissions run
     twice each — see ``models/stage3_validation_controls_summary.json``

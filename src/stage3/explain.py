@@ -1,8 +1,8 @@
 """Stage 3: independent LLM auditing of Stage 1-flagged admissions.
 
-Rewritten 2026-08-25 (session 15), extended 2026-08-28 (session 19). Prior
+Rewritten 2026-08-25, extended 2026-08-28. Prior
 versions asked phi4-mini either to narrate Stage 1's own SHAP values
-(session 11's "old Stage 3" — rejected as a well-trodden explainer pattern
+(the early "old Stage 3" design — rejected as a well-trodden explainer pattern
 with no novel finding) or to freely classify a 9-category discordance
 taxonomy while also acting as an explainer of Stage 2's decision. Neither
 implements what the literature review's own gap analysis calls for: an LLM
@@ -20,12 +20,11 @@ Served via plain HuggingFace ``transformers.generate()`` + ``lm-format-
 enforcer`` for schema-constrained decoding (switched from vLLM 2026-09-15):
 KISSKI's driver (CUDA 12.8 ceiling) proved structurally incompatible with
 vLLM's flashinfer/CUTLASS kernels, which hard-require CUDA 13 regardless of
-which vLLM/torch version combination is chosen — see sessions/ for the
-full diagnosis. This keeps the same model at full bf16 precision and the
+which vLLM/torch version combination is chosen. This keeps the same model at full bf16 precision and the
 same guided-JSON-decoding guarantee vLLM provided, just via a different
 serving mechanism.
 
-Session 19 replaced the single free-text ``primary_clinical_domain`` with a
+A later revision replaced the single free-text ``primary_clinical_domain`` with a
 fixed, two-sided grounds taxonomy (mitigating vs. aggravating), each ground
 requiring its own verbatim quote, and added a second, code-computed
 ``decision_rule`` alongside the model's own ``decision_model`` — not a
@@ -93,7 +92,7 @@ if TYPE_CHECKING:
 
 DECISIONS: tuple[str, ...] = ("uphold", "override", "insufficient_evidence")
 
-# Two-sided grounds taxonomy (session 19), replacing the single free-choice
+# Two-sided grounds taxonomy, replacing the single free-choice
 # primary_clinical_domain. Each ground the model cites must carry its own
 # verbatim quote (validated in _parse_response, verified against the note in
 # call_llm) -- fixed list only; anything outside it is a parse failure, not a
@@ -179,7 +178,7 @@ _MAX_NEW_TOKENS = 4096
 # extracted -- decision_rule reports insufficient_evidence rather than
 # trusting an extraction from an uninformative note. A code-side judgment
 # call, not tuned to any labelled outcome: chosen well below the shortest
-# real discharge-summary body seen in exploratory review (session 14).
+# real discharge-summary body seen in exploratory review.
 _MIN_INFORMATIVE_NOTE_CHARS = 200
 
 
@@ -236,7 +235,7 @@ class _LLMOutput(BaseModel):
     # its own quote-or-"" field so they don't compete with palliative_
     # intent/planned_return/structured_driver_contradicted for one of
     # mitigating_grounds' 3 array slots. max_length=400 (2026-09-27): same
-    # failure class as clinical_justification (session 17/18) -- unbounded,
+    # failure class as clinical_justification -- unbounded,
     # a real run showed clinically_stable_quote loop on a repeated phrase
     # until it burned the whole 4096-token budget and never reached
     # `decision` (4/50 patients, all this exact pattern).
@@ -421,7 +420,7 @@ def _stage2_evidence_block(
 ) -> str:
     """Render Stage 2's score + the quantitative discordance section.
 
-    ``hide=True`` (the no-Stage-2 validation control, session 19 Phase D2)
+    ``hide=True`` (the no-Stage-2 validation control)
     withholds this evidence entirely rather than passing a zeroed or
     placeholder score — the point of the control is to test whether Stage 2
     earns its place in the prompt, not to feed the model a misleading value.
@@ -632,7 +631,7 @@ def build_prompt(
         attention_sentences:   optional Stage 2 attention spans (auxiliary only).
         hide_stage2:           if True, withhold Stage 2's score and the
                                 discordance section entirely (the no-Stage-2
-                                validation control, session 19 Phase D2) —
+                                validation control) —
                                 tests whether Stage 2 earns its place in the
                                 prompt, not fed a misleading placeholder.
 
@@ -855,8 +854,7 @@ def call_llm_batch(
     ``prefix_allowed_tokens_fn`` hook into HF ``generate()`` — this is what
     nearly eliminates malformed-JSON parse failures, per the colleague
     review that motivated this design. Mechanism history (Ollama's
-    ``format=`` -> vLLM's ``GuidedDecodingParams`` -> this) is in
-    sessions/; the schema-constrained-JSON guarantee is preserved across
+    ``format=`` -> vLLM's ``GuidedDecodingParams`` -> this); the schema-constrained-JSON guarantee is preserved across
     every switch, only the serving mechanism has changed.
 
     Generalised so the same prompts can run through a different model (e.g.

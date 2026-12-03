@@ -1,6 +1,6 @@
 # Triage and Verify: A Large Language Model as Auditor of Structured 30-Day Readmission Alerts in MIMIC-IV
 
-> **LLMs/agents working in this repo MUST read `PROJECT_TLDR.md`, `docs/ARCHITECTURE.md`, and the latest file in `sessions/` before starting work.**
+> **LLMs/agents working in this repo MUST read `PROJECT_TLDR.md` and `docs/ARCHITECTURE.md` before starting work.**
 
 A Master's thesis project at Nova SBE (M.Sc. Business Analytics) asking
 whether a language model can improve 30-day readmission screening by
@@ -383,14 +383,12 @@ flowchart LR
 │       ├── models.py            # ExplanationResult (Pydantic)
 │       ├── attention.py         # Optional auxiliary attention-span extraction
 │       └── shap_extract.py      # SHAP feature extraction from Stage 1
-├── sessions/                    # Work session logs (read latest for context)
 ├── tests/                       # Unit & integration tests
 ├── docs/
 │   ├── ARCHITECTURE.md          # Current pipeline design, read this first
 │   ├── MODELING_PLAN.md         # Stage 1 modeling strategy
 │   ├── STAGE3_VALIDATION.md     # Human-annotator (Cohen's kappa) validation plan
 │   ├── THESIS_NARRATIVE.md      # Storytelling/framing guide for the thesis text
-│   └── archive/                 # Superseded planning docs, kept for history
 ├── results/                     # Curated, committed copy of thesis-relevant result JSONs (aggregate-only)
 ├── data/                        # LOCAL ONLY, gitignored
 └── models/                      # Canonical pipeline outputs + trained artifacts (JSONs tracked, binaries gitignored)
