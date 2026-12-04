@@ -35,7 +35,7 @@ enforced by `src/eda/privacy.py` and `tests/test_eda_privacy.py`.
 | Median days to readmission | 8.6; 43.7% within 7 days; 13.3% within 1 day |
 | Discharge-note length | median **3,268** Longformer tokens (p25 2,450, p75 4,236) |
 | Discharge-note length (characters) | median **9,912**, p95 **18,660** [`results/eda/notes_summary.json`: `length.chars.p50`, `.p95`] |
-| … share above the 20,000-char Stage 3 cap | **under 5%** — falls between p95 (18,660) and p99 (24,708) *(unverified: no direct share field in `notes_summary.json`)* |
+| … share above the 20,000-char Stage 3 cap | **under 5%** (p95 = 18,660 is below the cap); among the 9,899 audited summaries, 795 (8.0%) exceeded it (`stage3_run_summary.json`) |
 | Characters per Clinical-Longformer token | **~3.06** [`results/eda/notes_summary.json`: `length.chars_per_token` = 3.057] |
 | Notes longer than the 4,096-token Stage 2 window | **27.9%** |
 
@@ -49,9 +49,8 @@ Of all-cause 30-day returns, the *next* admission is EU OBSERVATION
 OBSERVATION (0.8%). That is 40.2% of all-cause returns and ≈42.7% of the
 unplanned target. In US billing, observation is outpatient status, and
 CMS HRRP does not count it as a readmission. Our label is therefore
-broader than the policy definition the introduction motivates with. This
-needs either a limitation sentence or a sensitivity analysis on a label
-that excludes observation returns.
+broader than the policy definition the introduction motivates with. The
+thesis reports this as a property of the label (Section 3.2.3).
 
 ### 2. Vital-sign features encode "had an ICU stay" (`s09`, `missingness`, `measurement_quality`)
 All six `*_last` vitals come from ICU `chartevents`. They are **100%
@@ -66,9 +65,8 @@ missingness" feature-audit item in `docs/ARCHITECTURE.md`.
 `VITAL_ITEMIDS["temperature"] = [223761, 223762]`. 223761 is °F (median
 98.4) and 223762 is °C (median 37.0, about 6.6k admissions). Both feed
 one feature. Trees can partly split around this, so the impact is
-probably small, but the feature is semantically wrong. The fix is to
-convert 223762 to °F (or drop it) in `src/data/features.py`, which would
-require a Stage 1 retrain.
+probably small, but the feature is semantically wrong. The values were not
+converted; the thesis reports this in Section 3.3.1.
 
 ### 4. Notes barely cover 2020–2022 (`temporal`, `note_coverage`)
 Discharge-note coverage is 68–74% in 2008–2019 but **8.2% in 2020–2022**.
@@ -94,8 +92,9 @@ is about 0% for Chief Complaint through Pertinent Results, 2.8% for
 Brief Hospital Course, 13.8% for Discharge Medications, **19.8% for
 Discharge Disposition, 22.0% for Discharge Instructions, and 27.8% for
 Followup Instructions**. Head-only truncation drops the parts most
-relevant to post-discharge risk. Head+tail truncation is a cheap,
-well-motivated alternative to mention as future work.
+relevant to post-discharge risk. Stage 3 keeps the beginning and end of long
+summaries for its own input (20,000-character cap); for Stage 2 this was not
+applied.
 
 ### 7. De-identification removed the social context (`sections`, `deid`)
 **Social History is placeholder-only (`___`) in 97.1%** of the notes that

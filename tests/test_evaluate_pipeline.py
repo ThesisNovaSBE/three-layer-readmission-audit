@@ -245,8 +245,8 @@ def test_control_arm_full_capacity_flags_everyone(subgroups_20):  # pylint: disa
 # ── precision/recall CI wiring (audit finding 2026-09-18 2.2) ────────────────
 # Fast, synthetic-data tests -- the real ~104k-admission population is slow
 # (bootstrap.py's per-group resampling isn't vectorized; confirmed taking
-# 25+ minutes of real CPU time in a live sanity check, not fixed this
-# session). These exist so the CI wiring's *correctness* doesn't depend on
+# 25+ minutes of real CPU time in a live sanity check, not currently
+# optimized). These exist so the CI wiring's *correctness* doesn't depend on
 # ever running that slow real-data path -- previously nothing exercised
 # `groups=` at all, real or synthetic.
 

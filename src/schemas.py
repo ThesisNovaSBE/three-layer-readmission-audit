@@ -64,8 +64,8 @@ TARGET_COL_UNPLANNED = "readmission_30d_unplanned"
 # fine-tuning/calibration/evaluation label. TARGET_COL/TARGET_COL_UNPLANNED
 # above are the two literal columns compute_readmission_label() computes and
 # writes into the feature matrix; this picks which one is "the" target.
-# Set to TARGET_COL_UNPLANNED (2026-09-04): MODELING_PLAN.md/MODEL_CARD.md
-# have always stated the study targets unplanned readmission, but every
+# Set to TARGET_COL_UNPLANNED (2026-09-04): MODEL_CARD.md
+# has always stated the study targets unplanned readmission, but every
 # training run before this one silently used the all-cause column instead
 # -- caught during a pre-flight audit
 # before an expensive retrain, not before. Change only this line to switch

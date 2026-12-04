@@ -52,8 +52,8 @@ try:
     # too -- by the time _score_core() calls joblib.load(), torch has
     # already initialised regardless of this module's own import order. The
     # real fix (making every torch-touching import lazy, deferred until
-    # after an artifact is already loaded) is a bigger change than this
-    # session's scope; not attempted here to avoid risking setup_stage2.py's
+    # after an artifact is already loaded) is a bigger change than the scope
+    # of this change; not attempted here to avoid risking setup_stage2.py's
     # already-working pre-load pattern. Safe ways to run this locally on a
     # Mac today: go through setup_stage2.py (pre-loads the artifact before
     # importing torch), or run on Linux/the cluster, where MPS doesn't exist

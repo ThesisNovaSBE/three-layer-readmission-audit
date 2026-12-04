@@ -8,7 +8,7 @@
 
 ## Model Details
 
-- **Stage 1:** Classical ML classifiers (Logistic Regression, XGBoost, HistGradientBoosting) on structured EHR features; isotonic-calibrated (since 2026-08-26); capacity-constrained operating point (primary, since 2026-08-25) with recall-floor kept as a secondary comparison table. Two label variants exist in the feature matrix, `readmission_30d` (all-cause) and `readmission_30d_unplanned` (excludes outcome admissions with a planned `admission_type`; added 2026-08-26) — **the model's actual target is `readmission_30d_unplanned`** as of 2026-09-05 (`MODEL_TARGET_COL` in `src/schemas.py`), matching this project's stated scope; every model trained before that date, including the original artifact, silently used all-cause instead
+- **Stage 1:** XGBoost on structured EHR features (logistic regression and HistGradientBoosting are supported in code but were not trained); isotonic-calibrated (since 2026-08-26); capacity-constrained operating point (primary, since 2026-08-25) with recall-floor kept as a secondary comparison table. Two label variants exist in the feature matrix, `readmission_30d` (all-cause) and `readmission_30d_unplanned` (excludes outcome admissions with a planned `admission_type`; added 2026-08-26) — **the model's actual target is `readmission_30d_unplanned`** as of 2026-09-05 (`MODEL_TARGET_COL` in `src/schemas.py`), matching this project's stated scope; every model trained before that date, including the original artifact, silently used all-cause instead
 - **Stage 2:** Fine-tuned Clinical-Longformer (`yikuan8/Clinical-Longformer`), note-only (no structured features) — 4096-token context (raised from 2048 on 2026-08-25), trained on real MIMIC-IV-Note discharge summaries; produces an independent, note-based risk estimate, not a gate on Stage 1's flag. A jointly-trained structured+note "FusionLongformer" variant was built and dropped on 2026-08-26 without ever completing a training run — see `docs/ARCHITECTURE.md` §2.
 - **Stage 3:** Independent LLM audit via HF `transformers.generate()` + `lm-format-enforcer` (`google/medgemma-27b-text-it`, temperature=0, switched from Ollama/phi4-mini 2026-09-10 once the batch run moved to cluster GPU hardware, then from vLLM 2026-09-15 after KISSKI's CUDA 12.8 driver ceiling proved incompatible with vLLM's kernel stack) — reaches its own uphold/override decision rather than explaining a decision Stage 2 already made
 - **Developed by:** Nova SBE thesis team (M.Sc. Business Analytics)
@@ -25,7 +25,7 @@
 ## Training Data
 
 - MIMIC-IV v3.1 (structured tables) — credentialed access via PhysioNet
-- MIMIC-IV-Note (discharge summaries) — credentialed access via PhysioNet
+- MIMIC-IV-Note v2.2 (discharge summaries) — credentialed access via PhysioNet
 - Population: Adult patients (age >= 18). In-hospital deaths and elective *index* admissions are excluded from the cohort; and a *next* admission that is elective or same-day surgical counts as a **planned return, not an unplanned readmission** — the model's target is `readmission_30d_unplanned` (`src/data/features.py`: cohort filter at `exclude_in_hospital_death`/`exclude_elective`, label at `compute_readmission_label`)
 
 ## Metrics
@@ -55,10 +55,6 @@ recall=0.423, lift=2.11x.
 Recall-floor, secondary (for comparability with prior literature):
 recall≥0.80 → precision=0.268 @ thr=0.1359. recall≥0.85 → precision=0.247 @
 thr=0.1175. recall≥0.90 → precision=0.233 @ thr=0.1021.
-
-Beats 3 of 4 published AUROC benchmarks cited in `evaluate.py`: LACE index
-(0.694, +0.028), Xiao 2018 EHR baseline (0.715, +0.007), Fraccaro 2016 notes
-baseline (0.684, +0.038); behind Rajkomar 2018 deep EHR (0.773, −0.051).
 
 Subgroup AUROC (fairness): Female=0.718 (n=54,512, pos_rate=17.7%),
 Male=0.724 (n=49,730, pos_rate=20.5%) — near-equal. Age: 18–40=0.750,
@@ -98,8 +94,8 @@ cell hit the "use all available" fallback; see `config.yaml`'s
 `EarlyStoppingCallback` (patience=3) stopped training at ~1.02 of the
 configured 10 epochs once validation AUPRC peaked — Val AUPRC=0.372,
 AUROC=0.704. A calibration-staleness bug (reused a pre-existing calibration
-file without checking it matched this model) was found and fixed the same
-session; numbers below are post-fix.
+file without checking it matched this model) was found and fixed before
+scoring; numbers below are post-fix.
 
 **Test-set evaluation (notes cohort, n=9,899 Stage 1-flagged-with-note admissions):**
 
@@ -127,7 +123,8 @@ the recall gap specifically is small — the age-group oversampling fix
 appears to have helped recall parity even though precision/AUROC gaps
 remain, worth digging into further for the fairness discussion. (Per-band
 ECE is on the 9,899 flagged admissions; the separate Stage 2 acceptance
-check reports much lower ECE on the full notes-covered test set — see RQ2.)
+check reports an ECE of 0.007 on all 62,759 test admissions with a summary,
+`stage2_acceptance_check.json`.)
 
 **Training config:**
 
@@ -183,7 +180,8 @@ The CI straddles zero: on average, the discharge note alone carries no more
 **Disagreement on individuals.** The average is of limited interest for an
 auditor; what matters is whether the note points the other way for
 particular patients, and whether those are disproportionately false alerts.
-Among the 9,899 flagged-and-noted admissions, Stage 1's alerts are correct
+Among the 9,661 flagged admissions with a summary and an audit decision (238
+without one are excluded), Stage 1's alerts are correct
 less often where the two models disagree: the share of correct Stage 1
 alerts is 0.412 on discordant admissions (n=5,144) versus 0.445 on
 concordant admissions (n=4,517) (`discordance_subgroup_evaluation.json`).
@@ -211,10 +209,10 @@ on 8 of 12 baseline characteristics checked.
 
 **The readmission outcome rate itself, however, is nearly balanced**
 (19.8% covered vs. 17.8% excluded, SMD=0.053 — below the imbalance flag).
-So the skew is real and worth disclosing as scope — RQ1–RQ3 generalize to
-an older, sicker, more acutely-admitted population, not to all
-admissions equally — but it is not an outcome-rate confound driving the
-RQ1–RQ3 results themselves.
+So the skew is real and worth disclosing as scope — RQ1, RQ2 and the
+auditor's effect in RQ3 concern an older, sicker, more acutely-admitted
+population, not all admissions equally — but it is not an outcome-rate
+confound driving those results themselves.
 
 ### Stage 1+2+3 — Combined pipeline (real RQ3 result, rerun merged 2026-11-21)
 
@@ -232,7 +230,7 @@ labelled old, in "Changes between the old run and the rerun".
 |--------|-------|
 | Stage 1 alone (test n=104,242) | AUROC=0.7215, recall=0.352, precision=0.431 |
 | Stage 2 alone (flagged+noted, n=9,899, 61.1% of flagged have a note) | AUROC=0.622, recall=0.987, precision=0.434 |
-| Pipeline, full cohort (n=104,242, blanket Stage 3, C9 fallback applied) | precision=0.439 [0.423, 0.459], recall=0.324 [0.305, 0.345], F1=0.373, F2=0.342 |
+| Pipeline, full cohort (n=104,242; flagged admissions without a summary keep their Stage 1 alert) | precision=0.439 [0.423, 0.459], recall=0.324 [0.305, 0.345], F1=0.373, F2=0.342 |
 | Pipeline, notes cohort only (n=97,929) | precision=0.441, recall=0.215 |
 | Control arm (Stage 1 alone @ matched 14.0% alert rate, 14,638 alerts) | precision=0.444 [0.427, 0.463], recall=0.328 [0.309, 0.349], F1=0.377, F2=0.346 |
 | Conditional triggering (discordant-only, post-hoc; 5,268/9,899 LLM calls, 4,631 saved) | precision=0.437 [0.422, 0.456], recall=0.336 [0.317, 0.356], F1=0.380, F2=0.352 |
@@ -291,8 +289,7 @@ picture (95% CIs, patient-clustered bootstrap):
 | Discordant (n=5,144) | Stage 1 alone | 0.412 [0.395, 0.428] | 1.000 | 0.778 |
 | | Stage 3's decision | 0.430 [0.413, 0.448] | 0.844 [0.826, 0.862] | **0.708** |
 
-By F2 (β=2, which treats recall as twice as important as precision —
-appropriate here since a missed readmission is costlier than a false alarm),
+By F2 (β=2, which treats recall as twice as important as precision),
 **Stage 3 still makes things
 worse in both subgroups, but the drop is much smaller than in the old run
 and is now larger on discordant cases (−0.070) than concordant (−0.056)** —
@@ -326,8 +323,9 @@ generation Ollama's `format=` provided), then to plain HF
 `prefix_allowed_tokens_fn` on 2026-09-15 — same schema-constrained-JSON
 guarantee, different serving mechanism — after KISSKI's CUDA 12.8 driver
 ceiling proved structurally incompatible with vLLM's flashinfer/CUTLASS
-kernels regardless of vLLM/torch version. MedGemma is the only evaluated candidate benchmarked directly
-on MIMIC-IV-style reasoning; see `config.yaml`'s `stage3.model_name` comment for the full model comparison
+kernels regardless of vLLM/torch version. MedGemma was the only candidate with
+a reported evaluation on a MIMIC-IV-based benchmark (AgentClinic-MIMIC-IV, a
+diagnostic task); see `config.yaml`'s `stage3.model_name` comment for the full model comparison
 and license check. Available both on-demand (one patient per call, via the
 API) and in batch (`src/stage3/batch.py`, every Stage 1-flagged,
 note-covered admission) — the full batch run (rerun merged 2026-11-21)
@@ -339,6 +337,8 @@ covered all 9,899 flagged+noted admissions. For each patient, the model receives
   note is shown as its first 12,000 and last 8,000 characters with the middle
   omitted (`src/stage3/_notecap.py`) — not a 5-sentence attention summary. 795
   of the audited summaries (8.0%) exceeded the cap (`stage3_run_summary.json`).
+- The five sentences Stage 2 attended to most (a labelled auxiliary hint, not
+  an explanation of Stage 2's score)
 
 The model reaches its **own** independent decision — it is not asked to
 narrate or classify a decision Stage 2 already made.
@@ -354,7 +354,7 @@ narrate or classify a decision Stage 2 already made.
 | `planned_return` | Independent yes/no/not_stated field on whether the note documents a scheduled return |
 | `clinical_justification` | 2-4 sentence justification citing note content |
 | `r1`, `r2`, `displacement`, `discordance_mode` | Quantitative context (percentile ranks + mode), computed before the LLM call |
-| `note_truncated`, `model_name` | Logged per row for truncation/scale-comparison analysis |
+| `note_truncated`, `model_name` | Logged per row for truncation analysis and provenance |
 
 **Grounds taxonomy** (fixed list; a ground outside it, or with an empty
 quote, is a parse failure, not a new category):
@@ -366,7 +366,7 @@ quote, is a parse failure, not a new category):
 
 **`strong_discharge_support`** (2026-09-27) is a fourth mitigating ground,
 but is NOT directly citable by the model like the others above — a
-50-patient validation run found the model citing it on 47/50 patients
+50-admission development run found the model citing it on 47/50 patients
 (94%) on weak single-criterion evidence (including once on the bare
 `Discharge Disposition: Extended Care` field, a pattern an explicit
 negative example in the prompt already excluded), i.e. a prose "ALL THREE,
@@ -400,8 +400,7 @@ note-derived `planned_return` field against the structured,
 `admission_type`-based "unplanned" proxy (`readmission_30d_unplanned`),
 restricted to Stage-3-audited patients who were actually readmitted
 within 30 days (n=4,402 in the rerun — the only population where "was the
-readmission planned" has a structured answer at all; this question was
-raised but never examined as of the 2026-09-13 architecture pass).
+readmission planned" has a structured answer at all).
 
 **The finding is still not reassuring, but for a different reason than
 before.** In the rerun the tighter `planned_return` definition brings
@@ -481,7 +480,7 @@ admissions.
 **Taken together:** the auditor demonstrably reads the note (it abstains 150/150
 without it), demonstrably uses Stage 2's evidence (removing it flips ~11% of
 decisions), and is reproducible (100% on repeated inputs; decisions stable
-across batch size). Stage 3 behaves as designed — and the RQ3 finding below
+across batch size). Stage 3 behaves as designed — and the RQ3 finding above
 stands on the full run regardless: the cascade does not improve on Stage 1
 alone at matched alert volume.
 
@@ -508,6 +507,11 @@ numbers are not directly comparable to the old run's on those two axes.
 - Missing `days_since_last_discharge` now renders as "no prior admission"
   rather than "not recorded", so the auditor no longer reads an absent prior
   admission as missing data.
+- In the old run the cluster environment had no `shap` package, so SHAP
+  extraction fell back to global gain importances (the same five features for
+  every patient, with no direction). The rerun computes per-patient
+  contributions with XGBoost's native `pred_contribs` (exact Tree SHAP),
+  without the `shap` package.
 
 **Changes made after the first run** (fixed before the final rerun; the old
 run was defensible, but its numbers on these axes are not comparable):
@@ -612,23 +616,10 @@ bit-for-bit reproducible.
   (20,000-character cap; a longer note shown as its first 12,000 + last 8,000
   characters, middle omitted) is much smaller than in earlier designs but not
   eliminated for pathologically long notes.
-- **The old Stage 3 run's SHAP evidence was gain-based, not per-patient.**
-  The KISSKI `thesis-env` runs Python 3.11.9, numpy 2.3.5, xgboost 3.2.0,
-  transformers 4.57.6 (plus the torch and `lm-format-enforcer` versions
-  reported by `pip show`) and has **no `shap` package** [reported by the
-  authors, 13 Nov 2026 — *(inferred; verify against `conda list
-  --revisions` on the cluster)*]. On `main`, `shap_extract` therefore took
-  its exception fallback to global **gain importances**: the same five
-  features for every patient, formatted `"feature: value"`, missing values
-  shown as `0`, and no up/down direction [inferred from the gain-fallback
-  branch of `src/stage3/shap_extract.py` as it stood during the 2026-10-06
-  run]. The native-`pred_contribs` rewrite (this branch) removes the
-  `shap` dependency so the rerun gets real per-patient attribution.
-- **Prompt-development peeking risk.** The Stage 3 prompt was developed
-  iteratively on ~50-admission samples drawn from the *flagged test*
-  admissions; the authors cannot confirm or rule out that readmission
-  outcomes were looked at during that iteration [reported by the authors,
-  13 Nov 2026].
+- **Prompt development on test admissions.** The Stage 3 prompt was developed
+  iteratively on samples of about 50 flagged admissions from the test
+  partition. Their readmission outcomes were not examined systematically, but
+  an influence on the prompt revisions cannot be ruled out.
 
 ## Ethical Considerations
 

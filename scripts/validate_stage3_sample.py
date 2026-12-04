@@ -27,7 +27,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--csv",
-        default="/mnt/vast-kisski/home/l.yorkstenzel/u29346/thesis/models/stage3_batch_results.csv",
+        default="models/stage3_batch_results.csv",
     )
     parser.add_argument("--dump-limit", type=int, default=50)
     args = parser.parse_args()

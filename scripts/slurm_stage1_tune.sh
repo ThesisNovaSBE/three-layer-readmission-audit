@@ -6,7 +6,7 @@
 #
 # Partition/module/env match the confirmed-working train_stage2.sh and
 # diagnose_cluster.sh (2026-08-29 fix) -- this script previously guessed at
-# a separate "Grete"/a100 partition and anaconda3/thesis env that don't
+# a separate GPU partition and anaconda3/thesis env that don't
 # match this project's actual cluster setup (there is only the kisski
 # partition; the cluster log confirms module load miniforge3 +
 # conda activate thesis-env). That mismatch was flagged but left unfixed

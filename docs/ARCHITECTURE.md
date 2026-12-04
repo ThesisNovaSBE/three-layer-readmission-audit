@@ -40,8 +40,8 @@ uphold/override decision rather than narrating or classifying anyone else's.
 - **Operating point policy (changed 2026-08-25): capacity-constrained,
   primary.** Flags the top `stage1.capacity_k` fraction of admissions
   (default 15%) rather than the lowest threshold meeting a recall floor. The
-  old recall-floor policy (`recall >= 0.85`) flagged 66.94% of all
-  admissions — not a deployable triage. Recall-floor is retained and reported
+  old recall-floor policy (`recall >= 0.85`) flagged 66.7% of test admissions
+  (current model) — not a deployable triage. Recall-floor is retained and reported
   as a secondary table for comparability with prior literature
   (`src/model/metrics.py:select_threshold_for_recall`,
   `select_threshold_for_capacity`).
@@ -52,9 +52,8 @@ uphold/override decision rather than narrating or classifying anyone else's.
 
 - Plain `LongformerForSequenceClassification` fine-tuned on discharge notes
   only — **no structured features**. Clinical-Longformer backbone, 4096-token
-  window (changed from 2048 — a measurement found 74% of discharge notes
-  exceeding 2048 tokens, median ~2,649; the 2048 setting was based on an
-  earlier, since-corrected estimate).
+  window. The EDA found a median summary length of 3,268 tokens, with 27.9%
+  of summaries exceeding 4,096 (results/eda/README.md).
 - **FusionLongformer (structured features + note, jointly trained) was
   designed, built, and reverted on 2026-08-26 without ever completing a
   training run.** `models/` never contained fusion weights — every evaluated
@@ -66,9 +65,8 @@ uphold/override decision rather than narrating or classifying anyone else's.
   text, zero structured features) are unambiguously informationally
   independent, no caveating required; (2) it was never trained, so dropping
   it costs nothing already built, while training it for the first time would
-  cost a full KISSKI/Grete GPU run for a design whose only role was Table 2
-  Row 3 of the comparison study (a secondary RQ1 sub-question, not the
-  thesis's actual contribution); (3) `src/stage2/train.py` had been fully
+  cost a full KISSKI GPU run for a design not needed for any research
+  question; (3) `src/stage2/train.py` had been fully
   rewritten around fusion with no way left to reproduce the working,
   already-evaluated plain model — reverting `train.py`/`dataset.py`/
   `predict.py`/`_utils.py` to their pre-fusion versions (git commit
@@ -77,8 +75,9 @@ uphold/override decision rather than narrating or classifying anyone else's.
   exists. If joint fusion is wanted later, treat it as new work, not a
   resumption — the code for it is gone.
 - Produces `stage2_score`. `stage2_confirmed` (a per-age-band threshold
-  decision) is still computed and still useful for the N1 ablation's
-  "cascade" arm, but is **not** the final word on a patient — see Stage 3.
+  decision) is still computed and used as the fallback decision when the
+  auditor gives no usable decision (abstention, invalid answer, input not
+  prepared), but is **not** the final word on a patient — see Stage 3.
 
 ### Stage 3 — MedGemma-27B via HF transformers + lm-format-enforcer (independent auditor)
 
@@ -94,7 +93,8 @@ Inputs: Stage 1's score + SHAP-ranked reasons,
 Stage 2's score, the discharge note itself (shown in full up to 20,000
 characters; a longer note as its first 12,000 + last 8,000 characters with the
 middle omitted, `src/stage3/_notecap.py` — not a 5-sentence attention summary),
-and a pre-computed discordance mode.
+the five sentences Stage 2 attended to most (a labelled auxiliary hint, not an
+explanation), and a pre-computed discordance mode.
 
 **Grounds taxonomy, replacing the single free-choice
 `primary_clinical_domain`.** The LLM extracts a list of `mitigating_grounds`
@@ -118,17 +118,17 @@ over, not a decision it explains); this is what drives the final pipeline
 prediction (`evaluate_pipeline.py:_apply_stage3_decisions`). `decision_rule`
 is the same three-way decision recomputed **deterministically in code**
 (`compute_decision_rule`) from the grounds the model itself extracted — not
-asked of the model, not a replacement for its free judgment (§5 item 3a:
-a small addition to the schema, not a switch to pure extraction), reported
-alongside `decision_model` as a consistency metric and a fully transparent
-fallback. `insufficient_evidence` (new third value) is a code-side judgment
+asked of the model, not a replacement for its free judgment, reported
+alongside `decision_model` as a consistency check and used in the secondary
+policy; missing decisions fall back to Stage 2's age-band threshold decision.
+`insufficient_evidence` (new third value) is a code-side judgment
 about the note's length — a note below `_MIN_INFORMATIVE_NOTE_CHARS`
 cannot ground either finding regardless of what was extracted from it.
 **Critically, `decision_rule` is computed from quote-verified grounds
 only** (`_finalize_annotation` filters on `quote_verified` before calling
 `compute_decision_rule`) — a ground with a fabricated, non-verbatim quote
-cannot drive it. Without this filter the "fully transparent, can't-be-
-fooled fallback" claim would be false: a hallucinated ground could still
+cannot drive it. Without this filter the consistency check would be
+meaningless: a hallucinated ground could still
 flip the deterministic decision, which is precisely the failure mode this
 whole mechanism exists to rule out.
 
@@ -150,11 +150,11 @@ asking for decision first invited the model to invent justification to fit
 a decision already reached.
 
 `note_truncated` and `model_name` are logged on every row —
-required groundwork for the (still-blocked, see §5) model-scale robustness
-arm, and for characterising the truncation-asymmetry question in §6.
+required groundwork for the model-scale robustness arm (decided against, §5),
+and for characterising the truncation-asymmetry question in §6.
 
 **Discordance mode is computed quantitatively, never by the LLM**
-(`compute_discordance` in `src/stage3/explain.py`):
+(`compute_discordance` in `src/stage3/discordance.py`):
 
 ```
 r1 = percentile rank of stage1_score within the flagged+noted cohort
@@ -167,12 +167,12 @@ CONCORDANT      otherwise
 
 Percentile rank (not raw `stage2_score - stage1_score`) because Stage 1 and
 Stage 2 are different model families and are not guaranteed to share
-equivalent calibration error even after isotonic calibration — rank
+equivalent calibration error even after calibration (isotonic for Stage 1,
+Platt for Stage 2) — rank
 displacement is invariant to that risk by construction. The `20`
 percentile-point threshold (`stage3.discordance_displacement_pp`) is a
-provisional value; validate empirically (percentile sweep of the observed
-displacement distribution) before reporting it as a result — nobody has done
-this yet.
+provisional value; a sensitivity sweep over ±10–30 pp is in
+`models/discordance_sensitivity.json` (§4).
 
 `stage3.temperature` is pinned at `0.0`. Reproducible decisions are an RQ2
 design requirement, and uphold/override is the final prediction feeding the
@@ -325,7 +325,7 @@ that needed no GPU and no open decision.
   with the artifact loaded before torch imports (`setup_stage2.py`'s own
   pattern) succeeds — confirmed by an ad hoc script, 15-admission smoke test.
   A real fix (lazy-importing everything torch-touching) is a bigger change
-  than this session's scope; not attempted to avoid risking
+  than the scope of this change; not attempted to avoid risking
   `setup_stage2.py`'s already-working path. Until fixed: never invoke
   `python -m src.stage2.predict` directly on macOS; drive it the way
   `setup_stage2.py` does, or run on Linux/the cluster.
@@ -337,7 +337,7 @@ that needed no GPU and no open decision.
   around "confirmed" patients (`PatientTable.tsx`, `PipelineDiagram.tsx`) —
   changing the backend default didn't change frontend behaviour. Needs an
   actual frontend change plus a browser check, not a blind edit; not done
-  this session.
+  at that point.
 - **N1 comparison runner (RQ1)** — new `src/model/compare_stages.py`.
   Inner-joins Stage 1's test-partition scores with
   `stage2_results_all.csv` on `hadm_id`, reports both models' AUROC/AUPRC
@@ -452,10 +452,10 @@ internally consistent and match every number already committed in
   new) — see §4, now resolved.
 - **`planned_return` cross-check built** (`scripts/
   analyze_planned_return_crosscheck.py`, new) — see §6, now resolved.
-  **Not the same thing as the human-annotator validation plan in
-  `docs/STAGE3_VALIDATION.md`** — that's a separate, not-yet-executed
-  Cohen's-kappa protocol against an independent clinical annotator; this
-  is a code-only cross-check against the structured label.
+  **Not the same thing as a human-annotator validation, which was not
+  carried out** — that would be a separate Cohen's-kappa protocol against an
+  independent clinical annotator; this is a code-only cross-check against the
+  structured label.
 - **Real performance bug found and fixed in `src/model/bootstrap.py`,
   not something gone looking for — it blocked the next item.**
   `bootstrap_ci`'s resampling loop called `np.where(group_of == g)` once
@@ -596,8 +596,8 @@ end to end, after two more rounds of cluster troubleshooting.
   `conditional_triggering` (rerun: precision=0.437 [0.422, 0.456],
   recall=0.336 [0.317, 0.356]) — fixing a real resampling-performance bug
   in `bootstrap.py` along the way (see §3).
-- Feature audit (vitals missingness, lab itemid validation against
-  `d_labitems`) — not touched.
+- Feature audit — done in the EDA (results/eda/README.md, findings 2, 3
+  and 11).
 - ~~Included-vs-excluded (notes-covered vs. not) selection-bias table~~
   **Done (2026-10-26)** — `scripts/analyze_selection_bias.py`.
   Real result: the notes-covered subset of Stage 1's test partition
@@ -706,9 +706,9 @@ findings):**
 
 ## 6. Open methodological notes carried forward
 
-- Stage 1's decision threshold is still selected on the same OOF/validation
-  data used for early-stopping — a mild contamination risk flagged once in
-  an earlier review and never revisited. Still open.
+- Early stopping in each CV fold uses an inner 15% patient-grouped split
+  (`src/model/cv.py`, `fit_predict_fold`), so the out-of-fold predictions used
+  for the threshold and the calibrator are never used for early stopping.
 - `readmission_30d_unplanned` (label-level, `src/data/features.py`, now the
   model's actual target via `MODEL_TARGET_COL` — see below) only catches
   planned returns visible in `admission_type` (elective / same-day
@@ -720,8 +720,8 @@ findings):**
   MIMIC-IV benchmark pipeline (Extensive Data Processing Pipeline for
   MIMIC-IV, arXiv:2204.13841) and informal MIMIC community convention
   (MIT-LCP/mimic-code discussion #1215), and Rajkomar et al. 2018 (the most
-  rigorous "unplanned" precedent in this project's own citation list, see
-  MODELING_PLAN.md) explicitly states there is no single standard
+  rigorous "unplanned" precedent in this project's own citation list)
+  explicitly states there is no single standard
   definition in the field. Separately, and NOT addressed by this proxy
   either way: this project's cohort does not exclude OBSERVATION-type
   stays from the readmission count at all, whereas CMS's measure excludes
@@ -753,8 +753,8 @@ findings):**
   every training/eval script actually uses — set to unplanned as of
   2026-09-04. Before that, every Stage 1 model this project ever produced
   (including the original artifact and several retraining attempts)
-  silently trained on all-cause despite every scope-level doc
-  (`MODELING_PLAN.md`, `MODEL_CARD.md`) stating the
+  silently trained on all-cause despite the scope-level doc
+  (`MODEL_CARD.md`) stating the
   study targets unplanned readmission — caught during a pre-flight audit,
   not before. If retraining ever needs to compare against the all-cause
   label again, change only this one constant; every consumer (Stage 1's

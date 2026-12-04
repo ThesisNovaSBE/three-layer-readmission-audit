@@ -1,5 +1,3 @@
-This is the single source of truth for project context. LLMs and teammates should read this file first before doing any work. Then read `docs/ARCHITECTURE.md` for the current pipeline design.
-
 # Second Opinion or Second Guess? A Large Language Model as Auditor of Thirty-Day Readmission Alerts
 
 **Program:** M.Sc. Business Analytics, Nova SBE
@@ -11,7 +9,7 @@ This is the single source of truth for project context. LLMs and teammates shoul
 Ask whether a language model can **improve 30-day readmission screening by reviewing the alerts of a structured model — acting as an auditor — rather than producing a risk score of its own.** A three-stage pipeline on MIMIC-IV and MIMIC-IV-Note:
 
 1. A classical ML model flags high-risk patients from **structured** MIMIC-IV data at a deployable, capacity-constrained operating point.
-2. A fine-tuned clinical encoder reads the **clinical notes** (MIMIC-IV-Note) of flagged patients and produces an independent, note-only risk estimate — used to measure disagreement with Stage 1 (RQ1) and as a second input to the auditor, not as a competing predictor.
+2. A fine-tuned clinical encoder reads the **discharge summary** (MIMIC-IV-Note) only and produces an independent, note-only risk estimate — used to measure disagreement with Stage 1 (RQ1) and as a second input to the auditor, not as a competing predictor.
 3. An instruction-tuned medical language model (MedGemma-27B-text-it, run locally via HF transformers) audits each flagged case — reviewing both scores and the note — and makes its own uphold / override / insufficient-evidence decision with a clinical justification. Full batch run across all 9,899 flagged+noted admissions (rerun merged 2026-11-21).
 
 See `docs/ARCHITECTURE.md` for the full design and rationale.
@@ -23,7 +21,7 @@ Full design detail lives in
 
 ### Stage 1 — XGBoost (structured screen) — IMPLEMENTED
 
-- Models: Logistic Regression, XGBoost, HistGradientBoosting (selectable via `config.yaml`)
+- Model: XGBoost (logistic regression and HistGradientBoosting are supported via `stage1.model` but were not trained for the thesis)
 - Input: 55 structured EHR features from MIMIC-IV (17 base — demographics, index-admission traits, prior utilisation, Charlson comorbidity index — plus 8 labs × 4 aggregates and 6 last-value vitals)
 - **Operating point: capacity-constrained (primary, since 2026-08-25)** — flags the top `capacity_k` (default 15%) of admissions by risk score. Recall-floor (`recall >= 0.85`) kept as a secondary table for literature comparability; on the current model it flags 66.7% of test admissions (`models/xgboost_metrics.json` `recall_tradeoff`), which is not a deployable triage.
 - Imbalance: `scale_pos_weight` / `class_weight="balanced"`
@@ -45,7 +43,7 @@ Full design detail lives in
 ### Stage 3 — Independent LLM Auditor — full run (rerun merged 2026-11-21)
 
 - Model: `google/medgemma-27b-text-it`, served locally via HF `transformers.generate()` + `lm-format-enforcer` (guided JSON decoding), `temperature=0` (pinned for reproducibility). Switched from Ollama/phi4-mini 2026-09-10 (batch run moved to cluster GPU hardware) and from vLLM 2026-09-15 (KISSKI's CUDA 12.8 driver ceiling proved incompatible with vLLM's kernel stack).
-- Input per patient: Stage 1 score + SHAP-ranked reasons, Stage 2 score, the discharge note (shown in full up to 20,000 characters; a longer note as its first 12,000 + last 8,000 characters with the middle omitted, `src/stage3/_notecap.py`; 795 / 8.0% exceeded the cap), and a pre-computed (not LLM-chosen) discordance mode
+- Input per patient: Stage 1 score + SHAP-ranked reasons, Stage 2 score, the discharge note (shown in full up to 20,000 characters; a longer note as its first 12,000 + last 8,000 characters with the middle omitted, `src/stage3/_notecap.py`; 795 / 8.0% exceeded the cap), the five sentences Stage 2 attended to most (a labelled auxiliary hint, not an explanation), and a pre-computed (not LLM-chosen) discordance mode
 - **MedGemma reaches its own independent `uphold`/`override`/`insufficient_evidence` decision** — it does not narrate or classify a decision Stage 2 already made
 - Discordance mode (`CONCORDANT` / `NOTE_MITIGATES` / `NOTE_AMPLIFIES`) is computed quantitatively from percentile-rank displacement of stage1_score vs. stage2_score within the flagged+noted cohort (`src/stage3/discordance.py:compute_discordance`) — not raw score subtraction, and never an LLM choice
 - Two-sided grounds taxonomy, each cited ground requiring its own verified quote: mitigating (`palliative_intent`, `planned_return`, `structured_driver_contradicted`, plus code-derived `strong_discharge_support`) and aggravating (`lives_alone_no_support`, `no_followup_arranged`, `functional_dependence`, `cognitive_impairment`, `nonadherence_risk`, `unstable_at_discharge`) — see `MODEL_CARD.md` for full definitions
@@ -59,11 +57,10 @@ Full design detail lives in
 - **MIMIC-IV** (structured tables) + **MIMIC-IV-Note** (clinical notes)
 - Source: PhysioNet — credentialed access required
 
-## Team Roles
+## Authors
 
-- 1 person: literature review
-- 2 people: core coding (data pipeline + models)
-- 1 person (joining later): evaluation, explanation component, integration
+Benjamin Iby, Lennart Stenzel, Martin Schmitz, Thomas Teichmann (Nova SBE),
+supervised by Yufei Shen.
 
 ## Running Stage 1 (works without MIMIC, on synthetic data)
 
@@ -79,6 +76,6 @@ python -m src.model.evaluate         # AUPRC/AUROC + operating point + fairness
 ## Design Principles
 
 - **Simplicity** — keep the architecture straightforward
-- **Small/local models** — no large cloud APIs in the pipeline
+- **Local models** — no external APIs in the pipeline
 - **Build it ourselves** — understand every component
-- **Code quality** — Pylint target 10.00 (`.pylintrc` `fail-under`); last repo-wide run 9.99/10. Pydantic v2 config validation throughout (`src/config_schema.py`)
+- **Code quality** — Pylint target 10.00 (`.pylintrc` `fail-under`). Pydantic v2 config validation throughout (`src/config_schema.py`)

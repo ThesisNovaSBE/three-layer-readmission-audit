@@ -2,7 +2,7 @@
 # Set these to your local MIMIC-IV directories, or leave empty to use synthetic data.
 # These can also be overridden via the .env file (environment variables take precedence).
 data:
-  mimic_iv_dir: ""          # e.g. /home/user/data/mimic-iv/2.2
+  mimic_iv_dir: ""          # e.g. /home/user/data/mimic-iv/3.1
   mimic_iv_note_dir: ""     # e.g. /home/user/data/mimic-iv-note/2.2
   synthetic_n_patients: 2000
   synthetic_seed: 42
@@ -54,23 +54,24 @@ features:
 stage1:
   # Which model to train / tune. One of: logistic_regression | xgboost | histgradientboosting
   model: xgboost
-  models:                                  # the full comparison set (for reference)
+  models:                                  # supported alternatives; only xgboost was trained
     - logistic_regression
     - xgboost
     - histgradientboosting
 
   # XGBoost only (no effect on LR/HGB). "cpu" locally (Mac has no CUDA) --
-  # override with --device cuda on KISSKI/Grete (scripts/slurm_stage1_tune.sh
+  # override with --device cuda on KISSKI (scripts/slurm_stage1_tune.sh
   # does this). Only changes which processor runs the search, not the search
   # itself or the result quality -- see src/model/models.py:build_estimator.
   device: cpu                              # cpu | cuda
 
   # ── Operating point policy ──
-  # "capacity" (primary, from 2026-08-25 session): flag the top capacity_k
+  # "capacity" (primary, since 2026-08-25): flag the top capacity_k
   # fraction of admissions by risk score, matched to what a transitional-care
   # team can realistically follow up on. Fixes the recall-floor policy's
-  # deployability problem — at recall_floor=0.85 the old policy flagged 66.94%
-  # of all admissions, which no hospital can act on.
+  # deployability problem — at recall_floor=0.85 the current model flags 66.7%
+  # of test admissions (models/xgboost_metrics.json recall_tradeoff), which no
+  # hospital can act on.
   # "recall_floor" (secondary, kept for comparability with prior literature):
   # lowest threshold that still achieves target_recall.
   threshold_strategy: capacity             # capacity | recall_floor
@@ -86,7 +87,7 @@ stage1:
 # ── Stage 2: Clinical encoder ──
 # Model: Clinical-Longformer (Li et al. 2022, arXiv:2201.11838)
 # Chosen over Bio_ClinicalBERT (512-token limit) and Clinical-BigBird:
-#   - 4096-token context window handles full discharge notes (avg ~1900 tokens in MIMIC)
+#   - 4096-token context window handles most discharge summaries (median 3,268 tokens; results/eda/README.md)
 #   - Outperforms ClinicalBERT on all 10 benchmarks incl. MIMIC-AKI binary classification
 #   - Authors explicitly recommend it over Clinical-BigBird for limited-resource settings
 #   - Trained on MIMIC-III clinical notes — same domain as this project
@@ -96,11 +97,9 @@ stage2:
   model_name: "models/clinical_longformer"
 
   # ── Sequence length ──
-  # 4096 is Clinical-Longformer's native window (Li et al. 2022). A 2026-08-10 measurement of actual
-  # note length found 74% of discharge notes
-  # exceed 2048 tokens (median ~2,649) — the earlier "2048 covers ~100% of the
-  # average note" estimate was based on a since-corrected figure.
-  # 4096 lets the large majority of notes fit without head+tail truncation.
+  # 4096 is Clinical-Longformer's native window (Li et al. 2022). The EDA found
+  # a median summary length of 3,268 tokens, and 27.9% of summaries exceed 4,096
+  # (results/eda/README.md); longer summaries are cut after 4,096 tokens.
   # Requires GPU. For CPU fallback set to 512 (expect degraded 70+ performance).
   max_seq_length: 4096
 
@@ -125,8 +124,12 @@ stage2:
   # intended design: 70+ ended up the LEAST oversampled band (18.7%
   # positive) instead of the most, exactly backwards from the v1 recall-gap
   # fix this config exists to deliver. Every "_1" target below is now set
-  # to its measured real ceiling (so the fallback never silently fires);
-  # every "_0" target is scaled to reproduce each band's ORIGINAL intended
+  # to its measured real ceiling (so the fallback never silently fires).
+  # These ceilings were measured on the whole Stage 1 training partition while
+  # sampling draws only from the 60% fine-tuning split, so in the final run
+  # every readmitted cell fell 41-42% short and the realised sample was 141,767
+  # summaries with 20.5% readmitted (MODEL_CARD.md, "Realised training sample").
+  # Every "_0" target is scaled to reproduce each band's ORIGINAL intended
   # positive ratio using that real ceiling -- 70+ is deliberately the
   # highest (32.6%), as designed, not the lowest. Total drops from what was
   # actually being used before (~223k, achieved by accident, not by these
@@ -155,7 +158,7 @@ stage2:
   save_steps: 500
 
   # ── GPU / precision — set for your hardware before training ──
-  # A100 80GB (GWDG Grete):  bf16: true,  fp16: false, gradient_checkpointing: false, workers: 8
+  # A100 80GB (GWDG KISSKI):  bf16: true,  fp16: false, gradient_checkpointing: false, workers: 8
   # A100 40GB:               bf16: true,  fp16: false, gradient_checkpointing: true,  workers: 8
   # V100 32GB:               bf16: false, fp16: true,  gradient_checkpointing: true,  workers: 4
   # RTX 4090 24GB:           bf16: false, fp16: true,  gradient_checkpointing: true,  workers: 4
@@ -179,26 +182,23 @@ stage2:
   # ── Post-training calibration ──
   calibration_method: "platt"         # platt | isotonic
   threshold_strategy: "recall_floor"  # recall_floor | equal_ppv | f2_optimal
-  recall_floor: 0.65                  # guaranteed minimum recall per age group
+  recall_floor: 0.65                  # minimum recall per age band on the calibration set; among qualifying thresholds the one with the highest F2 is chosen
 
   # Fallback global threshold (used only if calibration has not been run)
   threshold: 0.30
 
-# ── Stage 3: Explanation (optional) ──
+# ── Stage 3: Auditor ──
 # Model: google/medgemma-27b-text-it (switched from phi4-mini/Ollama
 # 2026-09-10, now that the full batch run moved to KISSKI's A100 -- the
 # phi4-mini/Ollama choice was specifically a laptop-CPU constraint, no
 # longer binding on cluster GPU hardware). Chosen over Qwen2.5-32B-Instruct
 # (clean Apache-2.0 fallback, no license ambiguity) because MedGemma is the
-# only candidate benchmarked directly on MIMIC-IV-style reasoning
-# (AgentClinic-MIMIC-IV), where it beat base Gemma 3 27B.
+# only candidate with a reported evaluation on a MIMIC-IV-based benchmark
+# (AgentClinic-MIMIC-IV, a diagnostic task), where it exceeded Gemma 3 27B.
 # License: Health AI Developer Foundations terms
 # (https://developers.google.com/health-ai-developer-foundations/terms) --
-# checked 2026-09-10, permits this academic/research use (the Prohibited
-# Use Policy bars illegal/harmful use and unlicensed practice of medicine
-# as a real service, not research analysis of de-identified data with no
-# clinical deployment -- matches this project's own stated scope, see
-# MODEL_CARD.md's Limitations).
+# Terms reviewed 2026-09-10; the model was used only for research on
+# de-identified data, with no clinical use (MODEL_CARD.md, Limitations).
 # Served via plain HF transformers.generate() + lm-format-enforcer for
 # guided/structured JSON decoding. Mechanism history: Ollama's format=
 # -> vLLM's GuidedDecodingParams (2026-09-10, for cluster
@@ -225,20 +225,21 @@ stage3:
   # arm with a second model was decided against on 2026-10-30
   # (docs/ARCHITECTURE.md §5).
   robustness_model: null
-  # Pinned at 0 for reproducibility. Uphold/override is the primary outcome
-  # variable for RQ2 — a stochastic auditor makes NRI a sample from a
-  # distribution rather than a fixed, reportable quantity. Do not change this
-  # for evaluation runs (2026-08-25).
+  # Pinned at 0 for reproducibility: reproducible decisions are an RQ2
+  # requirement, and the decision drives the RQ3 comparison; a stochastic
+  # auditor would make every reported metric a sample from a distribution.
+  # Do not change this for evaluation runs.
   temperature: 0.0
   attention_extraction: true     # extract Longformer attention spans (requires fine-tuned model)
   top_attention_sentences: 5     # sentences extracted per patient from attention weights
   top_shap_features: 5           # Stage 1 SHAP features included per patient in prompt
   # Discordance mode is computed quantitatively (percentile-rank displacement
   # of stage1_score vs stage2_score within the flagged+noted cohort), never by
-  # the LLM. See src/stage3/explain.py:compute_discordance. Raw-probability
+  # the LLM. See src/stage3/discordance.py:compute_discordance. Raw-probability
   # subtraction was tried and rejected (2026-08-25) because Stage 1 and Stage 2
-  # scores are not guaranteed to be comparably calibrated even after isotonic
-  # calibration — rank displacement is invariant to that risk.
+  # scores are not guaranteed to be comparably calibrated even after calibration
+  # (isotonic for Stage 1, Platt for Stage 2) — rank displacement is invariant
+  # to that risk.
   discordance_displacement_pp: 20.0  # |displacement| >= this (percentile points) => discordant
   # Patients per batched generate() call in batch.py (2026-09-15, after
   # measuring one-patient-at-a-time HF generation was too slow at scale:
