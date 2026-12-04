@@ -15,13 +15,13 @@ The script reports four evaluation blocks:
    patients that were Stage 1-flagged *and* had a discharge note (the Stage 2
    inference population).
 3. **Full pipeline** — the final binary prediction for all test-partition
-   patients. Per docs/ARCHITECTURE.md this should be Stage 3's uphold/override
-   decision (see ``src/stage3/batch.py``) wherever a batch Stage 3 run covers
-   the admission; where it doesn't yet, falls back to "Stage 2 confirmed"
-   with the C9 Stage-1 fallback for note-less admissions. Reports
-   pipeline-level precision / recall / F1 / F2.
+   patients: Stage 3's uphold/override decision (see ``src/stage3/batch.py``);
+   Stage 2's age-band decision where the auditor gives no usable decision
+   (abstention, invalid answer, input not prepared); flagged admissions
+   without a summary keep their Stage 1 alert. Reports pipeline-level
+   precision / recall / F1 / F2.
 4. **Control arm** — Stage 1 alone, thresholded to match the full pipeline's
-   own alert volume (block 3 above). The load-bearing comparison for RQ2:
+   own alert volume (block 3 above). The load-bearing comparison for RQ3:
    without it there is no answer to whether the cascade + audit caught more
    than simply tightening Stage 1's threshold to the same alert budget would
    have. Always report alongside the full pipeline, never omit.
@@ -93,7 +93,7 @@ def _add_precision_recall_ci(
     """Attach patient-clustered bootstrap CIs for precision/recall to a
     report dict in place, returning it.
 
-    Added 2026-09-18: the RQ2 headline comparison (pipeline.full_cohort vs.
+    Added 2026-09-18: the RQ3 headline comparison (pipeline.full_cohort vs.
     pipeline.control_arm_stage1_matched) previously reported bare point
     estimates only -- unlike RQ1's compare_stages.py, which correctly uses
     a paired bootstrap for the AUROC difference. Without this it was
@@ -182,7 +182,7 @@ def _pipeline_report(
     _add_precision_recall_ci). Optional and defaults to ``None`` (no CIs)
     so existing callers that don't need this -- the notes-cohort and
     conditional-triggering post-hoc reports -- are unaffected; only the
-    two RQ2 headline call sites (full_cohort, control_arm) pass it.
+    two RQ3 headline call sites (full_cohort, control_arm) pass it.
     """
     report: dict = {
         "n": int(len(y_true)),
@@ -206,13 +206,13 @@ def _control_arm_report(
 ) -> dict:
     """Stage 1 alone, selected to match the full system's alert volume.
 
-    The load-bearing comparison for RQ2 (colleague review, 2026-08-27):
+    The load-bearing comparison for RQ3 (internal review, 2026-08-27):
     without this, there is no answer to "did the cascade + audit add
     anything, or would tightening Stage 1's own threshold to the same alert
     budget have caught as much?" Distinct from compare_stages.py's matched-
     capacity operating point, which matches Stage 2 to Stage 1's *pre-audit*
     flag rate for RQ1 -- this matches Stage 1 to the whole system's
-    *post-audit* rate (Stage 3's decision, not Stage 2's threshold) for RQ2.
+    *post-audit* rate (Stage 3's decision, not Stage 2's threshold) for RQ3.
 
     Primary selection is the top ``m = round(target_alert_rate * n)``
     admissions by RAW Stage 1 score (stable descending argsort), NOT a
@@ -276,7 +276,7 @@ def _load_test_partition(
 ) -> tuple[object, np.ndarray, pd.DataFrame, np.ndarray, np.ndarray]:
     """Load Stage 1 test partition features, labels, subgroups, hadm_ids,
     and subject_ids (for patient-clustered bootstrap resampling -- see
-    src/model/bootstrap.py; previously discarded here, so the RQ2
+    src/model/bootstrap.py; previously discarded here, so the RQ3
     pipeline-vs-control-arm comparison had no CIs at all, unlike RQ1's
     compare_stages.py which does this correctly).
 
@@ -304,8 +304,8 @@ def _eval_stage2(
 ) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
     """Load Stage 2 results for the test partition and compute evaluation report.
 
-    C9 fallback (2026-08-25): ~37% of Stage 1-flagged patients have
-    no discharge note and therefore no Stage 2 score. The old pipeline_pred
+    C9 fallback (2026-08-25): 6,313 of 16,212 (38.9%) of Stage 1-flagged
+    patients have no discharge note and therefore no Stage 2 score. The old pipeline_pred
     silently scored these as negative (0), which is wrong — they were never
     seen by Stage 2 at all, so Stage 1's own flag is the only available
     prediction for them. ``pipeline_pred_full`` now uses, per admission:
@@ -370,7 +370,8 @@ def _apply_stage3_decisions(
     """Overlay Stage 3's decision onto the final prediction, where available.
 
     Per docs/ARCHITECTURE.md, the pipeline's final prediction should be
-    Stage 3's own uphold/override decision (``decision_model`` — renamed from ``decision``), not Stage 2's confirm/reject threshold
+    Stage 3's own uphold/override decision (``decision_model`` — renamed from
+    ``decision``), not Stage 2's confirm/reject threshold
     — Stage 2's score is evidence Stage 3 reasons over, not the final word.
     Requires a batch Stage 3 run (``src/stage3/batch.py``); where it doesn't
     cover an admission (not flagged, no note, an ``annotation_failed``
@@ -703,8 +704,8 @@ def evaluate_pipeline(cfg: AppConfig) -> dict:
           f"excludes {int((~notes_mask).sum()):,} flagged-no-note admissions): "
           f"precision={notes_report['precision']:.3f}  recall={notes_report['recall']:.3f}")
 
-    # Control arm (colleague review, 2026-08-27): Stage 1 alone, thresholded
-    # to the full system's own alert volume. Load-bearing for RQ2 -- without
+    # Control arm (internal review, 2026-08-27): Stage 1 alone, thresholded
+    # to the full system's own alert volume. Load-bearing for RQ3 -- without
     # it there is no answer to "did the cascade + audit add anything, or
     # would tightening Stage 1's threshold alone have caught as much at the
     # same alert budget?"
@@ -747,8 +748,9 @@ def evaluate_pipeline(cfg: AppConfig) -> dict:
             "flagged-no-note admissions and must always be reported alongside "
             "full_cohort, never alone. The final prediction is Stage 3's "
             "uphold/override decision wherever a batch Stage 3 run covers the "
-            "admission (see 'stage3' below for coverage); Stage 2's threshold "
-            "is only a fallback where Stage 3 hasn't run yet. "
+            "admission (see 'stage3' below for coverage); Stage 2's age-band "
+            "decision is used only where the auditor gives no usable decision "
+            "(abstention, invalid answer, input not prepared). "
             "'pipeline.control_arm_stage1_matched' is Stage 1 alone at the "
             "same alert volume as the full system — the single comparison "
             "that determines whether the cascade earns its complexity; "

@@ -21,7 +21,7 @@ job script (conda-based; adjust the environment/module lines for your site).
 
 ## Code quality
 
-This project targets **Pylint 10.00/10** (enforced by `.pylintrc`).
+This project targets **Pylint 10.00/10** (configured in `.pylintrc`).
 
 ```bash
 pylint src/
@@ -44,11 +44,13 @@ models; no test currently uses it.
 ```
 src/
   config.py / config_schema.py   # AppConfig (Pydantic v2)
+  schemas.py                     # Column contracts
   data/                          # cohort extraction, synthetic data
+  eda/                           # EDA loaders, plots, privacy guard
   model/                         # Stage 1 XGBoost + metrics
   stage2/                        # Clinical-Longformer fine-tuning
   stage3/                        # Independent LLM audit of Stage 1's flags
 scripts/                         # SLURM job scripts + standalone analysis scripts
 tests/                           # pytest suite (no MIMIC data)
-docs/                            # Architecture, methodology, and narrative notes
+docs/                            # Architecture and methodology notes
 ```

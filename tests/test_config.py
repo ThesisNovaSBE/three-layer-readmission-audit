@@ -68,8 +68,8 @@ def test_stage3_config_defaults():
 
 
 def test_age_group_targets_sum():
-    """The configured age-group training *targets* sum to the original ~249k
-    plan. This is the target only -- the final run trained on 141,767 summaries
+    """The configured age-group training *targets* sum to 166,787. This is the
+    target only -- the final run trained on 141,767 summaries
     (the targets were not reached; see results/stage2_training_log_excerpt.txt),
     so this number is not the actual training sample size."""
     cfg = load_config()

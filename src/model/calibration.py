@@ -1,6 +1,7 @@
 """Stage 1 probability calibration (isotonic regression).
 
-Raw XGBoost probabilities are known to be poorly calibrated (measured Brier=0.2135, worse than a constant base-rate predictor). This module
+Raw XGBoost probabilities are known to be poorly calibrated (measured
+Brier=0.2135, worse than a constant base-rate predictor). This module
 fits an isotonic calibrator on out-of-fold training predictions — already
 computed for threshold selection in ``train.py``, so this adds no new
 leakage surface — and stores it in the Stage 1 artifact so every downstream

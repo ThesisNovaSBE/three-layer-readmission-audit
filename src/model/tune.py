@@ -1,6 +1,6 @@
 """Optuna hyperparameter search for the Stage 1 model (optimises CV AUPRC).
 
-- Search spaces come from src/model/models.py (ranges per docs/MODELING_PLAN.md).
+- Search spaces and ranges are defined in src/model/models.py.
 - Grouped, stratified CV on the TRAINING portion only (test set never touched).
 - MedianPruner stops unpromising trials early.
 - Study is persisted to models/optuna_stage1_<model>_<target>_journal.log
@@ -11,7 +11,7 @@
   the target starts a fresh study instead of resuming trials scored against
   a different objective. JournalFileBackend, not sqlite, deliberately: sqlite's
   file-locking is unreliable on the NFS-style shared filesystems typical of
-  HPC project directories (KISSKI/Grete), especially with >1 concurrent
+  HPC project directories (KISSKI), especially with >1 concurrent
   trial (below) -- this is the kind of thing that shows up as intermittent,
   hard-to-reproduce "database is locked" failures on the cluster and not
   locally. JournalFileBackend uses atomic symlink-based locking instead,
@@ -27,7 +27,7 @@ Usage::
     python -m src.model.tune                  # uses config.yaml run.mode
     python -m src.model.tune --mode full
     python -m src.model.tune --model histgradientboosting
-    python -m src.model.tune --mode full --device cuda --tune-n-jobs 8   # KISSKI/Grete
+    python -m src.model.tune --mode full --device cuda --tune-n-jobs 8   # KISSKI
 """
 
 from __future__ import annotations
@@ -174,7 +174,7 @@ def main() -> None:
     parser.add_argument(
         "--device", choices=["cpu", "cuda"], default=None,
         help="XGBoost only; no effect on LR/HGB. cuda requires an NVIDIA GPU "
-             "(KISSKI/Grete A100) -- never on Mac.",
+             "(KISSKI A100) -- never on Mac.",
     )
     parser.add_argument(
         "--tune-n-jobs", type=int, default=None,

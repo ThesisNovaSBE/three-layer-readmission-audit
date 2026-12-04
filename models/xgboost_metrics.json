@@ -176,11 +176,5 @@
       "n_resamples_requested": 1000
     }
   },
-  "threshold_strategy": "capacity",
-  "published_auroc_benchmarks": {
-    "LACE index (van Walraven 2010)": 0.694,
-    "EHR structured baseline (Xiao 2018)": 0.715,
-    "Deep EHR (Rajkomar 2018)": 0.773,
-    "Clinical notes baseline (Fraccaro 2016)": 0.684
-  }
+  "threshold_strategy": "capacity"
 }

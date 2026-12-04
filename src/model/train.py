@@ -199,7 +199,7 @@ def main() -> None:
     parser.add_argument(
         "--device", choices=["cpu", "cuda"], default=None,
         help="XGBoost only; no effect on LR/HGB. cuda requires an NVIDIA GPU "
-             "(KISSKI/Grete A100) -- never on Mac.",
+             "(KISSKI A100) -- never on Mac.",
     )
     args = parser.parse_args()
 

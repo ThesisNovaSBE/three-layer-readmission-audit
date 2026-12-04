@@ -1,12 +1,15 @@
-"""Stage 3 validation controls (D1 blind-note, D2 no-Stage-2, D3
-self-agreement) on a deliberate sample of the completed batch run.
+"""Stage 3 validation controls on a seeded random sample (default n=150,
+seed 42) of the completed batch run's admissions that have a valid main-run
+answer. All arms run through the main run's batched generation path; the
+single-admission diagnostics in ``src/stage3/batch.py`` are not called. The
+arms are:
 
-``run_blind_note_control`` / ``run_no_stage2_control`` /
-``check_self_agreement`` (``src/stage3/batch.py``) are diagnostics, callable
-directly but never wired to a CLI entry point or actually run at scale --
-this is that entry point. Per those functions' own docstrings, this is a
-diagnostic on a deliberate sample (tens to low hundreds), not a second
-full batch run.
+- a reference arm (unchanged inputs; this is also D3 run 1),
+- a repeated reference arm (D3 run 2: self-agreement on identical inputs),
+- a note-withheld arm (D1: the discharge summary and the attention sentences
+  removed from the prompt),
+- a Stage-2-withheld arm (D2: Stage 2's estimate and the disagreement block
+  removed from the prompt).
 
 D1 (blind-note) is described in the code itself as "the most important
 single check we run": if ``decision_model`` barely changes with the note

@@ -43,7 +43,7 @@ distinguishable from it. See `MODEL_CARD.md` for the full writeup.
 
 **`selection_bias_evaluation.json`** (added 2026-10-26) — does the
 ~60% of Stage 1's test partition with a discharge note (the population
-RQ1–RQ3 are evaluated on) differ systematically from the ~40% without
+of the note-based analyses) differ systematically from the ~40% without
 one? Yes, demographically: the notes-covered group is older, sicker,
 and far more often an emergency admission. No, in outcome rate: the
 readmission rate itself is nearly balanced between the two groups
@@ -63,8 +63,8 @@ either signal is simply wrong. See `MODEL_CARD.md`'s `planned_return`
 section.
 
 **`stage3_validation_controls_summary.json`** (RQ2) — the robustness
-controls testing whether Stage 3 actually uses its inputs, on four control
-arms over 150 admissions. Note-withheld: `insufficient_evidence` on 150/150
+controls testing whether Stage 3 actually uses its inputs, on a reference
+arm and three control arms over 150 admissions. Note-withheld: `insufficient_evidence` on 150/150
 (the auditor abstains without the note). Stage-2-withheld: 89.3% agreement
 with the reference arm (removing Stage 2 shifts ~11% of decisions toward
 uphold). Repeated reference: 100% decision agreement on identical inputs.
@@ -81,6 +81,8 @@ See `MODEL_CARD.md`'s RQ2 section.
 > per-admission decisions against `stage3_batch_results.csv`), and those
 > per-admission CSVs are gitignored under the DUA. It is quoted here and in the
 > docs as a measured value with this source, not re-derived.
+> Re-verified on 4 Dec 2026 from the cluster control CSVs: reference arm vs main
+> run 145/150; acceptance test 8/8.
 
 **`batch_size_comparison.json`** (RQ2) — the batch-size check: the first 20
 admissions re-audited one at a time vs. the main (batched) run.

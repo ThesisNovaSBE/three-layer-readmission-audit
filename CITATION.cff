@@ -8,7 +8,8 @@ abstract: >
   rather than producing a risk score of its own: a capacity-constrained XGBoost
   screen on structured EHR features (Stage 1), an independent Clinical-Longformer
   risk estimate from discharge notes (Stage 2), and a local MedGemma-27B auditor
-  (Stage 3) that reviews each of Stage 1's flagged cases — weighing both
+  (Stage 3) that reviews each of Stage 1's flagged cases that has a
+  discharge summary — weighing both
   scores, the percentile-rank displacement between them, and the note itself —
   to extract quoted, individually-verified mitigating and aggravating grounds,
   reach its own uphold / override / insufficient-evidence decision, and report a
@@ -16,7 +17,7 @@ abstract: >
   transparency check. Trained and evaluated on MIMIC-IV; at matched alert volume
   the full three-stage cascade does not improve on the structured screen alone
   (a paired comparison's precision difference excludes zero and its recall
-  difference includes zero), a validated negative result.
+  difference includes zero), a negative result.
 authors:
   - family-names: Stenzel
     given-names: Lennart
@@ -24,9 +25,9 @@ authors:
   - family-names: Schmitz
     given-names: Martin
     affiliation: Nova School of Business and Economics
-    alias: schmitzkater
+    alias: Schm1tzk4t3r
 version: "1.0.0"
-date-released: "2026-12-03"
+date-released: "2026-12-04"
 license: MIT
 repository-code: "https://github.com/ThesisNovaSBE/three-layer-readmission-audit"
 keywords:

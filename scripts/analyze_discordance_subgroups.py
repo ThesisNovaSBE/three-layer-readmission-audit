@@ -1,7 +1,7 @@
 """Does Stage 3 actually beat Stage 1 alone within the discordant subgroup
 specifically -- not just in aggregate across the whole flagged+noted cohort?
 
-The real `evaluate_pipeline.py` RQ2 result showed that swapping the
+The real `evaluate_pipeline.py` RQ3 result showed that swapping the
 *concordant* subgroup's treatment from Stage 3's real decision to "Stage 1's
 flag stands" recovered precision and recall in aggregate -- which tells us
 Stage 3 was net harmful on concordant cases, but does NOT by itself tell us

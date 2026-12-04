@@ -794,8 +794,8 @@ def test_finalize_annotation_omits_discharge_support_when_incomplete():
 
 # ── decision_rule must only be driven by quote-verified evidence ────────────
 # The whole point of decision_rule is a cross-check the model can't
-# fabricate its way past (docs: "a fully transparent fallback if
-# decision_model proves unreliable"). Before this fix, compute_decision_rule
+# fabricate its way past (docs: a consistency check, also used in the
+# secondary policy). Before this fix, compute_decision_rule
 # was handed the RAW mitigating/aggravating lists regardless of
 # quote_verified -- a hallucinated ground (a cited quote that isn't actually
 # in the note) could still flip decision_rule to override, or force it to

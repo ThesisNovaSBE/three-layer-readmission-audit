@@ -1,11 +1,8 @@
-# Architecture — Current State
+# Architecture
 
-**Last updated:** 2026-11-22 (reflects the Stage 3 rerun merged 2026-11-21 and
-the Chapter 4–6 documentation reconciliation; numbers trace to the committed
-JSONs via `docs/THESIS_NUMBERS.md`). This is the single current source of
-truth for the pipeline design. `docs/THESIS_NARRATIVE.md` stays alongside it
-since its storytelling framing is still needed for writing the thesis itself.
-If you are new to this project, read this file first.
+§2 describes the final pipeline and the mapping to the research questions;
+§§1 and 3–6 are the dated development log, where later entries supersede
+earlier ones.
 
 ---
 
@@ -21,7 +18,7 @@ freely classify a 9-category discordance taxonomy from a raw
 artifacts (an evaluation critique, a Project Brief, and a Working Paper — all
 2026-08-16/17) independently converged on fixing this by making phi4-mini an
 *independent* auditor with a *quantitatively computed* discordance measure.
-A colleague's remediation review (2026-08-19) confirmed the raw-subtraction
+An internal remediation review (2026-08-19) confirmed the raw-subtraction
 approach in (3) was still arithmetically fragile (P1) even with shared
 calibration, because two different model families are not guaranteed to have
 equal residual miscalibration.
@@ -43,8 +40,8 @@ uphold/override decision rather than narrating or classifying anyone else's.
 - **Operating point policy (changed 2026-08-25): capacity-constrained,
   primary.** Flags the top `stage1.capacity_k` fraction of admissions
   (default 15%) rather than the lowest threshold meeting a recall floor. The
-  old recall-floor policy (`recall >= 0.85`) flagged 66.94% of all
-  admissions — not a deployable triage. Recall-floor is retained and reported
+  old recall-floor policy (`recall >= 0.85`) flags 66.7% of test admissions
+  with the current model — not a deployable triage. Recall-floor is retained and reported
   as a secondary table for comparability with prior literature
   (`src/model/metrics.py:select_threshold_for_recall`,
   `select_threshold_for_capacity`).
@@ -55,9 +52,8 @@ uphold/override decision rather than narrating or classifying anyone else's.
 
 - Plain `LongformerForSequenceClassification` fine-tuned on discharge notes
   only — **no structured features**. Clinical-Longformer backbone, 4096-token
-  window (changed from 2048 — a measurement found 74% of discharge notes
-  exceeding 2048 tokens, median ~2,649; the 2048 setting was based on an
-  earlier, since-corrected estimate).
+  window. The EDA found a median summary length of 3,268 tokens, with 27.9%
+  of summaries exceeding 4,096 (results/eda/README.md).
 - **FusionLongformer (structured features + note, jointly trained) was
   designed, built, and reverted on 2026-08-26 without ever completing a
   training run.** `models/` never contained fusion weights — every evaluated
@@ -69,9 +65,8 @@ uphold/override decision rather than narrating or classifying anyone else's.
   text, zero structured features) are unambiguously informationally
   independent, no caveating required; (2) it was never trained, so dropping
   it costs nothing already built, while training it for the first time would
-  cost a full KISSKI/Grete GPU run for a design whose only role was Table 2
-  Row 3 of the comparison study (a secondary RQ1 sub-question, not the
-  thesis's actual contribution); (3) `src/stage2/train.py` had been fully
+  cost a full KISSKI GPU run for a design not needed for any research
+  question; (3) `src/stage2/train.py` had been fully
   rewritten around fusion with no way left to reproduce the working,
   already-evaluated plain model — reverting `train.py`/`dataset.py`/
   `predict.py`/`_utils.py` to their pre-fusion versions (git commit
@@ -80,8 +75,9 @@ uphold/override decision rather than narrating or classifying anyone else's.
   exists. If joint fusion is wanted later, treat it as new work, not a
   resumption — the code for it is gone.
 - Produces `stage2_score`. `stage2_confirmed` (a per-age-band threshold
-  decision) is still computed and still useful for the N1 ablation's
-  "cascade" arm, but is **not** the final word on a patient — see Stage 3.
+  decision) is still computed and used as the fallback decision when the
+  auditor gives no usable decision (abstention, invalid answer, input not
+  prepared), but is **not** the final word on a patient — see Stage 3.
 
 ### Stage 3 — MedGemma-27B via HF transformers + lm-format-enforcer (independent auditor)
 
@@ -97,7 +93,8 @@ Inputs: Stage 1's score + SHAP-ranked reasons,
 Stage 2's score, the discharge note itself (shown in full up to 20,000
 characters; a longer note as its first 12,000 + last 8,000 characters with the
 middle omitted, `src/stage3/_notecap.py` — not a 5-sentence attention summary),
-and a pre-computed discordance mode.
+the five sentences Stage 2 attended to most (a labelled auxiliary hint, not an
+explanation), and a pre-computed discordance mode.
 
 **Grounds taxonomy, replacing the single free-choice
 `primary_clinical_domain`.** The LLM extracts a list of `mitigating_grounds`
@@ -121,17 +118,17 @@ over, not a decision it explains); this is what drives the final pipeline
 prediction (`evaluate_pipeline.py:_apply_stage3_decisions`). `decision_rule`
 is the same three-way decision recomputed **deterministically in code**
 (`compute_decision_rule`) from the grounds the model itself extracted — not
-asked of the model, not a replacement for its free judgment (§5 item 3a:
-a small addition to the schema, not a switch to pure extraction), reported
-alongside `decision_model` as a consistency metric and a fully transparent
-fallback. `insufficient_evidence` (new third value) is a code-side judgment
+asked of the model, not a replacement for its free judgment, reported
+alongside `decision_model` as a consistency check and used in the secondary
+policy; missing decisions fall back to Stage 2's age-band threshold decision.
+`insufficient_evidence` (new third value) is a code-side judgment
 about the note's length — a note below `_MIN_INFORMATIVE_NOTE_CHARS`
 cannot ground either finding regardless of what was extracted from it.
 **Critically, `decision_rule` is computed from quote-verified grounds
 only** (`_finalize_annotation` filters on `quote_verified` before calling
 `compute_decision_rule`) — a ground with a fabricated, non-verbatim quote
-cannot drive it. Without this filter the "fully transparent, can't-be-
-fooled fallback" claim would be false: a hallucinated ground could still
+cannot drive it. Without this filter the consistency check would be
+meaningless: a hallucinated ground could still
 flip the deterministic decision, which is precisely the failure mode this
 whole mechanism exists to rule out.
 
@@ -153,11 +150,11 @@ asking for decision first invited the model to invent justification to fit
 a decision already reached.
 
 `note_truncated` and `model_name` are logged on every row —
-required groundwork for the (still-blocked, see §5) model-scale robustness
-arm, and for characterising the truncation-asymmetry question in §6.
+required groundwork for the model-scale robustness arm (decided against, §5),
+and for characterising the truncation-asymmetry question in §6.
 
 **Discordance mode is computed quantitatively, never by the LLM**
-(`compute_discordance` in `src/stage3/explain.py`):
+(`compute_discordance` in `src/stage3/discordance.py`):
 
 ```
 r1 = percentile rank of stage1_score within the flagged+noted cohort
@@ -170,12 +167,12 @@ CONCORDANT      otherwise
 
 Percentile rank (not raw `stage2_score - stage1_score`) because Stage 1 and
 Stage 2 are different model families and are not guaranteed to share
-equivalent calibration error even after isotonic calibration — rank
+equivalent calibration error even after calibration (isotonic for Stage 1,
+Platt for Stage 2) — rank
 displacement is invariant to that risk by construction. The `20`
 percentile-point threshold (`stage3.discordance_displacement_pp`) is a
-provisional value; validate empirically (percentile sweep of the observed
-displacement distribution) before reporting it as a result — nobody has done
-this yet.
+provisional value; a sensitivity sweep over ±10–30 pp is in
+`models/discordance_sensitivity.json` (§4).
 
 `stage3.temperature` is pinned at `0.0`. Reproducible decisions are an RQ2
 design requirement, and uphold/override is the final prediction feeding the
@@ -208,7 +205,7 @@ improve thirty-day readmission screening?*
   verbatim verified quote plus a rule-based decision recomputed from verified
   grounds only; an `insufficient_evidence` abstention with a defined fallback)
   are checked against the full-run decision profile (`stage3_run_summary.json`)
-  and **four validation control arms on 150 admissions** — reference, repeated
+  and **a reference arm and three control arms on 150 admissions** — repeated
   reference, note-withheld, Stage-2-withheld — plus an acceptance arm test
   (first 8) and a batch-size check (first 20, one at a time)
   (`scripts/run_validation_controls.py`, `scripts/compare_batch_size.py`). All
@@ -216,7 +213,10 @@ improve thirty-day readmission screening?*
   Stage-2-withheld agrees 89.3% with the reference arm (shifting toward uphold),
   the repeated reference agrees 100%, the reference arm reproduces the main run
   on 145/150 (96.7%), the acceptance test passed 8/8, and the batch-size check
-  is decision 100% / grounds 65%.
+  is decision 100% / grounds 65%. The 145/150 and 8/8 figures come from the
+  per-admission control CSVs and the validation log on the cluster (not
+  committed, for data protection) and are not in a committed JSON (see
+  `results/README.md`).
 - **RQ3** — *Does the auditor improve screening performance compared with the
   structured model alone at matched alert volume, and where and why does it
   help or harm?* Stage 3 audits **every** Stage 1-flagged, note-covered
@@ -224,7 +224,7 @@ improve thirty-day readmission screening?*
   the pipeline with Stage 3's decision (not Stage 2's threshold) as the final
   prediction, against a **control arm** — Stage 1 alone, top-m by raw score to
   match the full system's alert volume exactly (`_control_arm_report`), the
-  load-bearing comparison (colleague review item 1, 2026-08-28). Without it an
+  load-bearing comparison (internal review item 1, 2026-08-28). Without it an
   apparent gain could just be Stage 1 flagging fewer admissions. The difference
   is tested with a patient-level **paired** bootstrap
   (`scripts/compare_pipeline_control_paired.py` →
@@ -328,7 +328,7 @@ that needed no GPU and no open decision.
   with the artifact loaded before torch imports (`setup_stage2.py`'s own
   pattern) succeeds — confirmed by an ad hoc script, 15-admission smoke test.
   A real fix (lazy-importing everything torch-touching) is a bigger change
-  than this session's scope; not attempted to avoid risking
+  than the scope of this change; not attempted to avoid risking
   `setup_stage2.py`'s already-working path. Until fixed: never invoke
   `python -m src.stage2.predict` directly on macOS; drive it the way
   `setup_stage2.py` does, or run on Linux/the cluster.
@@ -340,7 +340,7 @@ that needed no GPU and no open decision.
   around "confirmed" patients (`PatientTable.tsx`, `PipelineDiagram.tsx`) —
   changing the backend default didn't change frontend behaviour. Needs an
   actual frontend change plus a browser check, not a blind edit; not done
-  this session.
+  at that point.
 - **N1 comparison runner (RQ1)** — new `src/model/compare_stages.py`.
   Inner-joins Stage 1's test-partition scores with
   `stage2_results_all.csv` on `hadm_id`, reports both models' AUROC/AUPRC
@@ -375,10 +375,10 @@ that needed no GPU and no open decision.
   `test_evaluate_pipeline.py` (new); `test_stage3_explain.py` extended for
   the sweep. 108 passed, 1 skipped; pylint 10.00/10.
 
-**2026-08-28:** built the BUILD-NOW items from a colleague
-review (control arm, evidence quoting, planned-return question) plus the
-narrative-doc rewrite; the colleague's other two items (retrain Stage 1,
-per-group context) and the user's own four open architecture questions were
+**2026-08-28:** built the BUILD-NOW items from an internal
+review (control arm, evidence quoting, planned-return question); the
+internal review's other two items (retrain Stage 1,
+per-group context) and the author's own four open architecture questions were
 deliberately left as open decisions, not implemented — see §5.
 
 - **Control arm** — `evaluate_pipeline.py:_control_arm_report` (§2.5 above).
@@ -395,21 +395,12 @@ deliberately left as open decisions, not implemented — see §5.
 - **Planned-return question** — new `planned_return` field on the same
   three files, taxonomy `PLANNED_RETURN_ANSWERS = ("yes", "no",
   "not_stated")` (§2, §6 above).
-- **Narrative docs rewritten** — `docs/THESIS_NARRATIVE.md`'s one-sentence
-  summary, abstract, storyline options, and "if the professor asks" section,
-  plus the paste-ready literature-positioning prompt, no longer describe a
-  "high-recall screen" that a Stage 2 "second reader" "vetoes" — they now
-  describe the capacity-constrained screen / independent second opinion /
-  independent auditor design this file has described since 2026-08-25.
-  Abstract numbers replaced with a retrain-pending placeholder rather than
-  the stale recall-floor figures (AUROC 0.706, recall 0.85) they previously
-  carried.
 - Tests: `test_evaluate_pipeline.py`, `test_stage3_explain.py`,
   `test_stage3_batch.py` extended for the new fields. 121 passed, 1 skipped;
   pylint 10.00/10.
 
-**2026-08-28 (later):** evaluated a colleague's independent pipeline
-restructuring proposal against the current implementation (most of it
+**2026-08-28 (later):** evaluated an independent pipeline restructuring
+proposal from an internal review against the current implementation (most of it
 matched what had already been built, or restated §5's already-decided
 items); built the BUILD-NOW items from that evaluation, plus two decisions
 made at that point (keep blanket Stage 3 triggering + analyse conditional
@@ -446,7 +437,7 @@ triggering post-hoc; keep K=0.15 primary) — see §5.
 - **Selection-bias table gap identified, not yet built** — no
   included-vs-excluded (notes-covered vs. not) baseline-characteristics
   table exists anywhere in the repo; flagged as a genuine gap during the
-  colleague-proposal evaluation, not yet implemented — add to §4.
+  internal-review evaluation, not yet implemented — add to §4.
 - `frontend/src/types.ts`, `PatientModal.tsx` updated to match the new
   schema (grounds lists, two decisions, `all_quotes_verified`).
 - Tests: `test_stage3_explain.py`, `test_stage3_batch.py`,
@@ -464,10 +455,10 @@ internally consistent and match every number already committed in
   new) — see §4, now resolved.
 - **`planned_return` cross-check built** (`scripts/
   analyze_planned_return_crosscheck.py`, new) — see §6, now resolved.
-  **Not the same thing as the human-annotator validation plan in
-  `docs/STAGE3_VALIDATION.md`** — that's a separate, not-yet-executed
-  Cohen's-kappa protocol against an independent clinical annotator; this
-  is a code-only cross-check against the structured label.
+  **Not the same thing as a human-annotator validation, which was not
+  carried out** — that would be a separate Cohen's-kappa protocol against an
+  independent clinical annotator; this is a code-only cross-check against the
+  structured label.
 - **Real performance bug found and fixed in `src/model/bootstrap.py`,
   not something gone looking for — it blocked the next item.**
   `bootstrap_ci`'s resampling loop called `np.where(group_of == g)` once
@@ -533,7 +524,7 @@ end to end, after two more rounds of cluster troubleshooting.
   recomputing.
 - **Validation controls (RQ2) — done** (`models/stage3_validation_controls_summary.json`,
   `models/batch_size_comparison.json`; sample identifiers removed on the cluster,
-  committed without them). The four control arms (reference, repeated reference,
+  committed without them). The reference arm and three control arms (repeated reference,
   note-withheld, Stage-2-withheld; n=150, same batched procedure as the full
   audit) confirm the auditor uses its inputs: **note-withheld abstains on
   150/150** (2.7% agreement with the reference arm — the auditor does not guess
@@ -552,10 +543,7 @@ end to end, after two more rounds of cluster troubleshooting.
 
 ---
 
-## 4. What is explicitly deferred (not done yet)
-
-Everything in this section needs either GPU/compute time or an explicit
-decision — the code to run once either is resolved already exists.
+## 4. Deferred items and their final status
 
 - ~~Retrain Stage 1~~ **Done (2026-09-05)** — 400-trial
   Optuna search, unplanned-readmission target, AUROC 0.7215. See
@@ -611,8 +599,8 @@ decision — the code to run once either is resolved already exists.
   `conditional_triggering` (rerun: precision=0.437 [0.422, 0.456],
   recall=0.336 [0.317, 0.356]) — fixing a real resampling-performance bug
   in `bootstrap.py` along the way (see §3).
-- Feature audit (vitals missingness, lab itemid validation against
-  `d_labitems`) — not touched.
+- Feature audit — done in the EDA (results/eda/README.md, findings 2, 3
+  and 11).
 - ~~Included-vs-excluded (notes-covered vs. not) selection-bias table~~
   **Done (2026-10-26)** — `scripts/analyze_selection_bias.py`.
   Real result: the notes-covered subset of Stage 1's test partition
@@ -621,14 +609,15 @@ decision — the code to run once either is resolved already exists.
   far more often an emergency admission (SMD=0.73, the largest gap by a
   wide margin), more often discharged to a facility — but has a nearly
   balanced outcome rate (19.8% vs. 17.8%, SMD=0.053, below the
-  conventional 0.1 imbalance flag). RQ1–RQ3 are evaluated on a population
-  skewed toward older, sicker, emergency-admitted patients — a real scope
+  conventional 0.1 imbalance flag). RQ1, RQ2 and the auditor's effect in RQ3
+  concern a population skewed toward older, sicker, emergency-admitted
+  patients — a real scope
   caveat for the thesis text — but that skew is not an outcome-rate
   confound.
 
 ---
 
-## 5. Decisions still needed (blocking, not just deferred)
+## 5. Design decisions taken during the project
 
 **Resolved 2026-08-28:**
 
@@ -638,21 +627,21 @@ decision — the code to run once either is resolved already exists.
   instead as a post-hoc analysis of a completed blanket run
   (`_conditional_triggering_report`, §2 above): committing to conditional
   triggering as the design would mean never learning what auditing
-  concordant cases found, and no full batch run has happened yet even
-  once, so there was no cost being saved by skipping it now. The
+  concordant cases found, and at that point no full batch run had been
+  done. The
   cost/benefit trade-off is reported as a measured result, not assumed.
 - **Operating point K.** Stays at `capacity_k = 0.15` (primary); 20%/10%/5%
-  remain secondary `capacity_report_points`, unchanged. A colleague's
-  proposal to make K=20% primary had no comparable justification to the
+  remain secondary `capacity_report_points`, unchanged. A proposal from an
+  internal review to make K=20% primary had no comparable justification to the
   clinical-capacity argument behind the existing 0.15 choice —
   not changed without new operational evidence.
 
 - ~~Which model runs Stage 3's robustness arm, and is a cloud API even
-  permitted on this data?~~ **Resolved 2026-10-30 (user decision): not
+  permitted on this data?~~ **Resolved 2026-10-30 (author decision): not
   pursued.** A robustness arm means a full second Stage 3 batch run
   against a different (larger) model — not a small follow-up analysis.
   The original full run across all 9,899 flagged-and-noted admissions
-  took 6 days of wall-clock cluster time. A second run at that cost is
+  took 136 GPU-hours, spread over about eight days. A second run at that cost is
   not affordable within the thesis timeline, and nothing about the
   already-validated D1/D2/D3 results suggests the primary
   model is behaving unreliably in a way that would make a second model
@@ -662,7 +651,7 @@ decision — the code to run once either is resolved already exists.
   very likely restricted without a specific agreement) is moot now that
   the arm itself is not being run. `stage3.robustness_model` stays
   `null`; this is a closed decision, not a deferred one.
-**Resolved 2026-10-30 (user decision, after reviewing the new
+**Resolved 2026-10-30 (author decision, after reviewing the new
 findings):**
 
 - **RQ1's headline comparison denominator.** Confirmed: the headline RQ1
@@ -720,9 +709,9 @@ findings):**
 
 ## 6. Open methodological notes carried forward
 
-- Stage 1's decision threshold is still selected on the same OOF/validation
-  data used for early-stopping — a mild contamination risk flagged once in
-  an earlier review and never revisited. Still open.
+- Early stopping in each CV fold uses an inner 15% patient-grouped split
+  (`src/model/cv.py`, `fit_predict_fold`), so the out-of-fold predictions used
+  for the threshold and the calibrator are never used for early stopping.
 - `readmission_30d_unplanned` (label-level, `src/data/features.py`, now the
   model's actual target via `MODEL_TARGET_COL` — see below) only catches
   planned returns visible in `admission_type` (elective / same-day
@@ -734,8 +723,8 @@ findings):**
   MIMIC-IV benchmark pipeline (Extensive Data Processing Pipeline for
   MIMIC-IV, arXiv:2204.13841) and informal MIMIC community convention
   (MIT-LCP/mimic-code discussion #1215), and Rajkomar et al. 2018 (the most
-  rigorous "unplanned" precedent in this project's own citation list, see
-  MODELING_PLAN.md) explicitly states there is no single standard
+  rigorous "unplanned" precedent in this project's own citation list)
+  explicitly states there is no single standard
   definition in the field. Separately, and NOT addressed by this proxy
   either way: this project's cohort does not exclude OBSERVATION-type
   stays from the readmission count at all, whereas CMS's measure excludes
@@ -767,8 +756,8 @@ findings):**
   every training/eval script actually uses — set to unplanned as of
   2026-09-04. Before that, every Stage 1 model this project ever produced
   (including the original artifact and several retraining attempts)
-  silently trained on all-cause despite every scope-level doc
-  (`MODELING_PLAN.md`, `THESIS_NARRATIVE.md`, `MODEL_CARD.md`) stating the
+  silently trained on all-cause despite the scope-level doc
+  (`MODEL_CARD.md`) stating the
   study targets unplanned readmission — caught during a pre-flight audit,
   not before. If retraining ever needs to compare against the all-cause
   label again, change only this one constant; every consumer (Stage 1's

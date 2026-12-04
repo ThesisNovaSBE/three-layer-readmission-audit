@@ -23,11 +23,12 @@ def _parse_list_field(value):
         return []
 
 
-def main():
+def main():  # pylint: disable=too-many-branches
+    """Print aggregate stats and an optional per-patient dump for a Stage 3 run."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--csv",
-        default="/mnt/vast-kisski/home/l.yorkstenzel/u29346/thesis/models/stage3_batch_results.csv",
+        default="models/stage3_batch_results.csv",
     )
     parser.add_argument("--dump-limit", type=int, default=50)
     args = parser.parse_args()
@@ -75,13 +76,16 @@ def main():
     print(f"\n=== Per-patient dump (first {args.dump_limit}) ===")
     for i, row in df.head(args.dump_limit).iterrows():
         print(f"\n--- [{i}] hadm_id={row.get('hadm_id')} ---")
-        print(f"decision_model={row.get('decision_model')} decision_rule={row.get('decision_rule')}")
+        print(f"decision_model={row.get('decision_model')} "
+              f"decision_rule={row.get('decision_rule')}")
         print(f"all_quotes_verified={row.get('all_quotes_verified')}")
-        for label, col in (("mitigating", "mitigating_grounds"), ("aggravating", "aggravating_grounds")):
+        for label, col in (("mitigating", "mitigating_grounds"),
+                           ("aggravating", "aggravating_grounds")):
             hits = _parse_list_field(row.get(col))
             print(f"{label}_grounds:")
             for g in hits:
-                print(f"    [{g['ground']}] verified={g.get('quote_verified')} quote={g['quote']!r}")
+                print(f"    [{g['ground']}] verified={g.get('quote_verified')} "
+                      f"quote={g['quote']!r}")
             if not hits:
                 print("    (none)")
         just = str(row.get("clinical_justification", ""))

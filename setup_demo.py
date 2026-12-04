@@ -5,7 +5,7 @@ Usage:
 
 Works WITHOUT real MIMIC-IV data. Generates synthetic raw tables that match the
 MIMIC-IV schema, builds the Stage 1 feature matrix, and prints a preview.
-After this, run the modelling steps (see README / docs/MODELING_PLAN.md).
+After this, run the modelling steps (see README).
 """
 
 from src.config import load_config, get_data_dir
@@ -15,6 +15,7 @@ from src.schemas import TARGET_COL
 
 
 def main():
+    """Generate synthetic data, build the Stage 1 feature matrix, and preview it."""
     cfg = load_config()
 
     print("=" * 60)

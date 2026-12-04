@@ -1,7 +1,8 @@
 """Stage 3 on-demand audit for one patient.
 
-This is the sole entry point for Stage 3.  It is called by the API when a
-clinician requests review of a specific flagged patient — never in batch.
+This is the on-demand entry point for Stage 3, for one admission (used by the
+API when a clinician requests review of a specific flagged patient). The full
+run uses ``src/stage3/batch.py`` with the same evidence assembly.
 
 The function assembles evidence from all three stages and lets MedGemma-27B
 reach its own decision:
@@ -312,9 +313,9 @@ def _prepare_patient(
         note_text:      Pre-loaded discharge note text for this admission
                         (optional) — see above.
         model_name:     local model path to audit with. Defaults to
-                        ``cfg.stage3.model_name``. Pass
-                        ``cfg.stage3.robustness_model`` to run the same
-                        patient through the scale-robustness arm instead.
+                        ``cfg.stage3.model_name``. ``cfg.stage3.robustness_model``
+                        is not used: a second-model robustness arm was decided
+                        against (docs/ARCHITECTURE.md §5).
         suppress_note:  blind-note validation control
                         — withhold the discharge note (and attention spans)
                         from the prompt. The returned result still reports

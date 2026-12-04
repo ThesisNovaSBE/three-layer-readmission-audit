@@ -1,7 +1,5 @@
 # Second Opinion or Second Guess? A Large Language Model as Auditor of Thirty-Day Readmission Alerts
 
-> **LLMs/agents working in this repo MUST read `PROJECT_TLDR.md` and `docs/ARCHITECTURE.md` before starting work.**
-
 A Master's thesis project at Nova SBE (M.Sc. Business Analytics) asking
 whether a language model can improve 30-day readmission screening by
 reviewing the alerts of a structured model — acting as an auditor — rather
@@ -35,13 +33,11 @@ alone at the **same number of alerts.**
    reviews the flagged cases. It reads both scores and the note, then
    reaches its own uphold or override decision with a justification.
 
-We benchmark every layer against the simpler option alone, **at the
-same number of alerts**, so "does more AI help" has an actual, falsifiable
-answer rather than a vibe. All real MIMIC-IV data, all real local models:
-no ChatGPT or Claude anywhere in the loop. Patient data never leaves
-secure servers, and we train and run every model here on a university
-GPU cluster, consistent with the PhysioNet Data Use Agreement governing
-MIMIC-IV access.
+All real MIMIC-IV data, all real local models:
+no ChatGPT or Claude anywhere in the loop. No patient data were sent to an
+external service: the data were processed only on the authors' computers and
+on the GWDG KISSKI cluster, consistent with the PhysioNet Data Use Agreement
+governing MIMIC-IV access.
 
 ## Implementation at a Glance
 
@@ -52,9 +48,11 @@ kept as a secondary comparison table.
 
 **Stage 2: Clinical-Longformer, note-only (independent risk estimate).**
 A fine-tuned `yikuan8/Clinical-Longformer` (4096-token window) reads only
-the discharge note of flagged patients, using no structured features, and
+the discharge summary, using no structured features, and
 produces an independent risk estimate rather than a gate on Stage 1's
-flag. We built a jointly-trained structured-plus-note "FusionLongformer"
+flag. It scores every test admission with a summary (62,759, for RQ1), and
+the 9,899 flagged ones go on to Stage 3. We built a jointly-trained
+structured-plus-note "FusionLongformer"
 variant and dropped it on 2026-08-26 without ever completing a training
 run. See `docs/ARCHITECTURE.md` §2 for why.
 
@@ -66,9 +64,10 @@ cluster GPU hardware, then from vLLM on 2026-09-15 once KISSKI's CUDA
 12.8 driver ceiling proved structurally incompatible with vLLM's
 flashinfer and CUTLASS kernels. Reads Stage 1's score with its SHAP
 reasons, Stage 2's score, a quantitatively computed discordance signal,
-and the discharge note itself, then reaches its **own** uphold or
-override judgment with a clinical justification. It does not narrate a
-decision Stage 2 already made.
+the discharge note itself, and the five sentences Stage 2 attended to most
+(a labelled auxiliary hint, not an explanation), then reaches its **own**
+uphold or override judgment with a clinical justification. It does not
+narrate a decision Stage 2 already made.
 
 **Frontend:** a React, TypeScript, and Vite dashboard that visualises the
 pipeline logic and patient-level results, useful for demos and thesis
@@ -99,9 +98,7 @@ presentations.
 | F2 | 0.366 |
 
 Recall-floor (secondary, for literature comparability): recall≥0.85 gives
-precision=0.247. Beats 3 of 4 published benchmarks cited in `evaluate.py`
-(LACE 0.694, Xiao 2018 0.715, Fraccaro 2016 0.684), behind Rajkomar 2018
-(0.773). Weakest subgroup is age 70+ (AUROC 0.665, recall only 19.0% vs.
+precision=0.247. Weakest subgroup is age 70+ (AUROC 0.665, recall only 19.0% vs.
 37.6–44.7% for other age bands). See `MODEL_CARD.md` for the full fairness
 breakdown.
 
@@ -128,11 +125,12 @@ structured features alone.
 
 *Disagreement on individuals.* The average hides what matters for an
 auditor — whether the note points the *other way* for particular patients.
-Among the 9,899 flagged-and-noted admissions, Stage 1's alerts are correct
+Among the 9,661 flagged admissions with a summary and an audit decision (238
+without one are excluded), Stage 1's alerts are correct
 less often on the admissions where the two models disagree (share of
 correct alerts 0.412 on discordant vs. 0.445 on concordant admissions).
-Disagreement does mark alerts that are more likely to be false, which is
-the room an auditor has to work with.
+Alerts on which the two models disagree are false slightly more often
+(58.8% vs. 55.5%); the two confidence intervals overlap slightly.
 
 ### How Is the Auditor Designed, and Does It Behave as Intended? (RQ2)
 
@@ -151,7 +149,9 @@ the same model scored on a different, harder population.
 
 For each of the 9,899 admissions, Stage 3 reads Stage 1's score with its
 SHAP-ranked reasons, Stage 2's score, a quantitatively computed
-discordance signal between the two, and the discharge note itself. It then
+discordance signal between the two, the discharge note itself, and the five
+sentences Stage 2 attended to most (a labelled auxiliary hint, not an
+explanation). It then
 reaches its **own** uphold / override / insufficient-evidence decision with
 a written justification, rather than narrating a decision Stage 2 already
 made. Across the full run it upheld 8,095 alerts, overrode 1,566, and
@@ -160,15 +160,18 @@ inputs failed to prepare. Its own decision matched the code-recomputed
 rule-based decision on 88.5% of decided admissions, and 93.1% of decided
 admissions had every cited quote verified against the note.
 
-Whether the auditor genuinely relies on its inputs was tested with four
-validation control arms (n = 150). It does: with the note withheld it
+Whether the auditor genuinely relies on its inputs was tested with a
+reference arm and three control arms (n = 150). It does: with the note withheld it
 abstained (`insufficient_evidence`) on **150 of 150** admissions; with
 Stage 2's score withheld it changed ~11% of decisions (**89.3% agreement**
 with the reference arm); the reference arm reproduced the main run on **145
 of 150** decisions (96.7%), and a repeated run of identical inputs agreed
 **100%**. The acceptance arm test passed **8/8**, and a batch-size check
 (first 20, one at a time) found the decisions unchanged (100%) with grounds
-agreeing 65%. See `docs/ARCHITECTURE.md` §3 and `MODEL_CARD.md`.
+agreeing 65%. The 145/150 reference-arm-vs-main-run figure and the 8/8
+acceptance test come from the per-admission control CSVs and the validation
+log on the cluster (not committed, for data protection) and are not in a
+committed JSON (see `results/README.md`). See `docs/ARCHITECTURE.md` §3 and `MODEL_CARD.md`.
 
 ### Does the Auditor Improve Screening at Matched Alert Volume? (RQ3)
 
@@ -199,7 +202,7 @@ patient-level **paired** bootstrap of the pipeline-minus-control difference.
 The honest finding: the auditor trades a little recall for little-to-no
 precision gain almost everywhere it is applied, and does not improve on the
 structured screen at matched volume. Full numbers, confidence intervals and
-caveats are in `MODEL_CARD.md`'s "Stage 1+2+3, combined pipeline" section
+caveats are in `MODEL_CARD.md`'s "Stage 1+2+3 — Combined pipeline" section
 and `models/pipeline_paired_differences.json`.
 
 **Total compute:** 335.99 GPU-hours (57 jobs, incl. failed and superseded
@@ -211,13 +214,19 @@ runs), of which 104.84 for the final audit.
 
 No MIMIC access? The pipeline runs on synthetic data out of the box.
 
+> **Warning:** these commands write synthetic-data results into `models/`,
+> overwriting committed thesis JSONs there (e.g. `models/stage1_calibration.json`).
+> The Quick Start never writes to `results/`, so the curated copies there are
+> untouched; run `git checkout -- models/` to restore the `models/` versions afterwards.
+
 ```bash
 git clone https://github.com/ThesisNovaSBE/three-layer-readmission-audit.git && cd three-layer-readmission-audit
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# Generate synthetic data + train Stage 1
+# Generate synthetic data and build the feature matrix
 python setup_demo.py
+python -m src.model.train   # Stage 1 in quick mode
 ```
 
 The synthetic generator creates fake patient records that match the MIMIC-IV column schema so all downstream code runs identically.
@@ -234,28 +243,53 @@ cp .env.example .env   # edit MIMIC_IV_DIR and MIMIC_IV_NOTE_DIR
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 3. Stage 1: train XGBoost
-python -m src.model.train
+# 3. Stage 1: build features, tune, train, evaluate (see scripts/slurm_stage1_tune.sh)
+python -m src.data.features --mode full
+python -m src.model.tune --mode full --device cuda --tune-n-jobs 8
+python -m src.model.train --mode full --device cuda
+python -m src.model.evaluate
 
-# 4. Stage 2: fine-tune Clinical-Longformer on discharge notes
-#    GPU/HPC (recommended): sbatch train_stage2.sh, see below
-#    Local GPU:              python setup_stage2.py --mode full
-python setup_stage2.py --mode full
+# 4. Stage 2: fine-tune, calibrate, score (see train_stage2.sh, scripts/slurm_stage2_finish.sh)
+python setup_stage2.py --mode full        # splits, train, calibrate, predict (flagged), evaluate
+python -m src.stage2.calibrate --force    # recalibration behind the final Stage 2 numbers
+python -m src.stage2.predict              # score the Stage 1-flagged admissions
+python -m src.stage2.predict --all        # population-wide scoring (every test admission with a summary)
+python -m src.stage2.evaluate             # Stage 2 metrics
+python -m src.model.compare_stages        # RQ1: Stage 1 vs Stage 2 on the same population
 
-# 5. Stage 3: on-demand audit for one patient, or batch (src/stage3/batch.py)
-#    for every Stage 1-flagged, note-covered admission. Requires the
-#    MedGemma-27B weights pre-downloaded (download_stage3_model.sh) and
-#    lm-format-enforcer installed; cluster/GPU only, see docs/ARCHITECTURE.md §4:
-python -m src.stage3.pipeline <hadm_id>
-#    python -m src.stage3.batch          # full batch run
-#    python -m src.stage3.batch --limit 10   # smoke test
+# 5. Stage 3: audit every Stage 1-flagged, note-covered admission.
+#    Requires the MedGemma-27B weights pre-downloaded (download_stage3_model.sh)
+#    and lm-format-enforcer installed; cluster/GPU only (see docs/ARCHITECTURE.md §2).
+#    One sequential job:
+python -m src.stage3.batch                # (sbatch scripts/slurm_stage3_batch.sh)
+#    or several parallel range jobs, then merge:
+#      sbatch scripts/slurm_stage3_range.sh 0 5200
+#      python -m scripts.merge_stage3_parts --parts models/stage3_batch_results.range*.csv
+python -m scripts.summarize_stage3_run    # aggregate-only run summary
+
+# 6. Pipeline evaluation and analyses (RQ3 + supporting)
+python -m src.model.evaluate_pipeline              # RQ3 + matched control arm
+python -m scripts.compare_pipeline_control_paired  # paired bootstrap of the difference
+python -m scripts.analyze_discordance_subgroups
+python -m scripts.analyze_selection_bias
+python -m scripts.analyze_planned_return_crosscheck
+python -m scripts.rq1_raw_score_auroc
+python -m scripts.acceptance_check_stage2
+
+# 7. Stage 3 validation (reference arm + three control arms; batch-size check)
+python -m scripts.run_validation_controls --n 150
+python -m src.stage3.batch --limit 20 --batch-size 1 --out models/stage3_bs1_check.csv
+python -m scripts.compare_batch_size
+
+# 8. Regenerate the Chapter 4 numbers from the committed JSONs
+python -m scripts.export_thesis_numbers
 ```
 
 ---
 
 ## GPU / HPC Training (GWDG KISSKI)
 
-Stage 2 training requires a capable GPU. The final run trained on 141,767 discharge summaries (validation 49,855); the original per-age-group target was ~249k but was not reached. The reference setup uses the GWDG KISSKI cluster (A100 80GB) via `train_stage2.sh`:
+Stage 2 training requires a capable GPU. The final run trained on 141,767 discharge summaries (validation 49,855); the configured age-band targets (166,787 summaries, `config.yaml`) were not reached; see `MODEL_CARD.md`. The reference setup uses the GWDG KISSKI cluster (A100 80GB) via `train_stage2.sh`:
 
 ```bash
 # On the cluster, submit the Slurm job
@@ -290,8 +324,8 @@ npm run dev   # opens at http://localhost:5173
 ```
 
 The dashboard has two views:
-- **Pipeline:** a visual Stage 1 to 2 to 3 diagram with real metrics and a how-it-works explanation, for professor or committee presentations.
-- **Patients:** a sortable table of flagged high-risk patients with Stage 1/2 scores. Click any row for the Stage 3 clinical explanation.
+- **Pipeline:** a visual Stage 1 to 2 to 3 diagram with real metrics and a how-it-works explanation, for presentations.
+- **Patients:** a sortable table that by default lists only Stage-2-confirmed admissions (flagged by Stage 1 and above Stage 2's calibrated per-age-band threshold), with Stage 1/2 scores and a search box (by admission ID, age group, or gender); there is no show-all toggle. Click any row for the Stage 3 clinical explanation.
 
 ---
 
@@ -299,16 +333,32 @@ The dashboard has two views:
 
 | Script | Purpose |
 |--------|---------|
-| `setup_demo.py` | Synthetic data demo, no MIMIC needed |
-| `setup_stage2.py` | Fine-tune Stage 2 end-to-end |
+| `setup_demo.py` | Generate synthetic data and build the Stage 1 feature matrix (no MIMIC needed) |
+| `setup_stage2.py` | Run Stage 2 end-to-end: splits, fine-tune, calibrate, predict, evaluate |
 | `python -m src.stage3.pipeline <hadm_id>` | On-demand Stage 3 audit for one patient |
 | `python -m src.stage3.batch` | Full batch audit, every Stage 1-flagged, note-covered admission |
-| `train_stage2.sh` | Slurm job script for HPC/GPU training (GWDG KISSKI A100) |
-| `diagnose_cluster.sh` | Cluster diagnostic job (checks env, GPU, paths) |
+| `train_stage2.sh` | Slurm job: Stage 2 fine-tuning on GWDG KISSKI (A100 80GB), with pre-flight checks |
+| `download_model.sh` | One-time: fetch Clinical-Longformer on the KISSKI login node |
+| `download_stage3_model.sh` | One-time: fetch MedGemma-27B-text-it to KISSKI project storage |
+| `diagnose_cluster.sh` | Cluster diagnostic Slurm job (checks env, GPU, paths) |
+| `scripts/slurm_stage1_tune.sh` | Slurm job: Stage 1 feature build, Optuna tune, train, evaluate |
+| `scripts/slurm_stage2_finish.sh` | Slurm job: Stage 2 calibrate (`--force`), predict, evaluate, pipeline + RQ1 |
+| `scripts/slurm_stage3_batch.sh` | Slurm job: one sequential Stage 3 batch run |
+| `scripts/slurm_stage3_range.sh` | Slurm job: one batch-aligned Stage 3 range `[S, E)` for parallel runs |
+| `scripts/slurm_stage3_validation.sh` | Slurm job: acceptance arm, batch-size check, and the validation controls |
+| `scripts/merge_stage3_parts.py` | Merge the sequential run with parallel range-job CSVs into the canonical results |
+| `scripts/summarize_stage3_run.py` | Aggregate-only summary of a completed Stage 3 batch run (no identifiers) |
+| `scripts/compare_pipeline_control_paired.py` | Paired bootstrap of the pipeline-minus-control precision/recall difference (RQ3) |
 | `scripts/analyze_discordance_subgroups.py` | Stage 3 subgroup analysis (concordant vs. discordant) |
 | `scripts/analyze_selection_bias.py` | Notes-covered vs. excluded baseline-characteristics comparison |
 | `scripts/analyze_planned_return_crosscheck.py` | Stage 3's `planned_return` vs. the structured-data proxy |
-| `scripts/run_validation_controls.py` | Stage 3 robustness checks: blind-note, no-Stage-2, self-agreement |
+| `scripts/rq1_raw_score_auroc.py` | RQ1 sensitivity check: raw vs calibrated scores in the AUROC comparison |
+| `scripts/acceptance_check_stage2.py` | CPU acceptance check for the corrected Stage 2 calibration |
+| `scripts/run_validation_controls.py` | Stage 3 validation: reference arm and three control arms (repeated reference, note-withheld, Stage-2-withheld) |
+| `scripts/compare_batch_size.py` | Compare a batch-size-1 run against the main run on the same admissions |
+| `scripts/validate_stage3_sample.py` | Aggregate stats + per-patient dump to sanity-check a Stage 3 run |
+| `scripts/check_results_no_identifiers.py` | Fail-loud guard that committed result JSONs carry no identifiers or note text |
+| `scripts/export_thesis_numbers.py` | Regenerate `docs/THESIS_NUMBERS.md` from the committed result JSONs |
 
 ---
 
@@ -344,20 +394,33 @@ flowchart LR
 ## Project Structure
 
 ```
-├── PROJECT_TLDR.md              # Project context (read first)
+├── PROJECT_TLDR.md              # Short project summary
 ├── MODEL_CARD.md                # Full model documentation + metrics
+├── CITATION.cff                 # Citation metadata (also surfaces GitHub's "Cite this repository" button)
+├── CONTRIBUTING.md              # Guidelines for extending this thesis repo
+├── LICENSE                      # MIT License
 ├── config.yaml                  # All configurable parameters
-├── .pylintrc                    # Pylint config (target 10.00; last run 9.99)
+├── .pylintrc                    # Pylint config (fail-under=10.0)
+├── pytest.ini                   # Pytest config (testpaths, markers)
+├── requirements.txt             # Python dependencies
+├── .env.example                 # Template for local MIMIC paths (copy to .env, gitignored)
 ├── setup_demo.py                # One-command demo (synthetic data)
 ├── setup_stage2.py              # Stage 2 fine-tuning runner
-│                                 # (Stage 3 has no setup script: on-demand only, src/stage3/pipeline.py)
+│                                 # (Stage 3 has no setup script: on-demand via src/stage3/pipeline.py,
+│                                 # batch via src/stage3/batch.py and scripts/slurm_stage3_*.sh)
+├── api.py                       # FastAPI backend for the readmission prediction dashboard
 ├── train_stage2.sh              # Slurm job script for GWDG KISSKI A100 80GB
+├── download_model.sh            # One-time: fetch Clinical-Longformer on the KISSKI login node
+├── download_stage3_model.sh     # One-time: fetch MedGemma-27B-text-it to KISSKI project storage
+├── diagnose_cluster.sh          # Cluster diagnostic Slurm job (env/GPU/paths checks)
 ├── scripts/                     # SLURM job scripts + standalone analysis scripts
 │                                 # (see "Utility Scripts" above for what's in here)
+├── notebooks/                   # Interactive EDA companions to src/eda/ (no outputs committed)
 ├── frontend/                    # React + TS + Vite dashboard
 │   └── src/
 │       ├── components/          # PipelineDiagram, PatientTable, PatientModal
-│       └── data/mockPatients.ts # Synthetic demo patients
+│       ├── api.ts               # Fetch wrappers for the backend (BASE = "/api")
+│       └── types.ts             # TypeScript types for API responses (Patient, etc.)
 ├── src/
 │   ├── config.py                # Config loader (returns AppConfig)
 │   ├── config_schema.py         # Pydantic v2 AppConfig model tree
@@ -367,9 +430,24 @@ flowchart LR
 │   │   ├── comorbidity.py       # Charlson comorbidity index
 │   │   ├── features.py          # Feature engineering
 │   │   └── synthetic.py         # Synthetic data generator
-│   ├── model/                   # Stage 1: train, tune, evaluate, predict, cv,
-│   │                             # calibration, bootstrap, compare_stages (RQ1),
-│   │                             # evaluate_pipeline (RQ3 + control arm)
+│   ├── eda/
+│   │   ├── loaders.py           # Raw-table loaders for the EDA, with an on-disk cache under data/interim/
+│   │   ├── notes.py             # EDA of MIMIC-IV-Note, focused on what Stage 2/3 actually read
+│   │   ├── plots.py             # Figures for the EDA, drawn only from aggregate summary dicts
+│   │   ├── privacy.py           # Disclosure-control helpers -- every number that leaves memory goes through here
+│   │   └── structured.py        # EDA of the structured MIMIC-IV data, as the pipeline uses it
+│   ├── model/
+│   │   ├── bootstrap.py         # Bootstrap confidence intervals for any (y_true, y_score) -> metric
+│   │   ├── calibration.py       # Stage 1 probability calibration (isotonic regression)
+│   │   ├── compare_stages.py    # RQ1: structured (Stage 1) vs. notes-only (Stage 2), head-to-head
+│   │   ├── cv.py                # Cross-validation helpers shared by tune.py and train.py
+│   │   ├── evaluate.py          # Evaluate the trained Stage 1 model on the held-out test set
+│   │   ├── evaluate_pipeline.py # End-to-end pipeline evaluation on the Stage 1 held-out test set (RQ3 + control arm)
+│   │   ├── metrics.py           # Metrics for imbalanced readmission prediction (AUPRC primary, AUROC secondary)
+│   │   ├── models.py            # Model factory and Optuna search spaces for the three Stage 1 algorithms
+│   │   ├── splits.py            # Patient-level (grouped) splitting helpers -- no patient in two splits
+│   │   ├── train.py             # Train the Stage 1 model selected in config.yaml and save the artifact
+│   │   └── tune.py              # Optuna hyperparameter search for the Stage 1 model (optimises CV AUPRC)
 │   ├── stage2/
 │   │   ├── _utils.py            # Shared helpers (band_key, model path)
 │   │   ├── dataset.py           # ClinicalNotesDataset + note loading
@@ -377,21 +455,23 @@ flowchart LR
 │   │   ├── train.py             # Fine-tune Clinical-Longformer (focal loss)
 │   │   ├── calibrate.py         # Platt scaling + per-group threshold selection
 │   │   ├── evaluate.py          # Stage 2 evaluation metrics
-│   │   └── predict.py           # Stage 2 inference on Stage 1 flags
+│   │   └── predict.py           # Stage 2 inference: Stage 1-flagged admissions, or (RQ1) all test admissions with a summary
 │   └── stage3/
 │       ├── explain.py           # Prompt building, grounds taxonomy, MedGemma call
+│       ├── _annotation.py       # Shared Stage 3 annotation-failure primitives
+│       ├── _notecap.py          # Discharge-note length capping for the Stage 3 prompt
+│       ├── _stopping.py         # Stop-token helpers for Stage 3 batched generation
 │       ├── discordance.py       # Percentile-rank displacement calc
 │       ├── pipeline.py          # explain_patient(), the on-demand entry point
+│       ├── _ranges.py           # Parallel range-job selection for the Stage 3 batch audit
 │       ├── batch.py             # Batch audit runner, every flagged, note-covered admission
 │       ├── models.py            # ExplanationResult (Pydantic)
-│       ├── attention.py         # Optional auxiliary attention-span extraction
+│       ├── attention.py         # Attention-span extraction, included in the prompt for every audited admission
 │       └── shap_extract.py      # SHAP feature extraction from Stage 1
-├── tests/                       # Unit & integration tests
+├── tests/                       # Unit tests (no MIMIC data required)
 ├── docs/
-│   ├── ARCHITECTURE.md          # Current pipeline design, read this first
-│   ├── MODELING_PLAN.md         # Stage 1 modeling strategy
-│   ├── STAGE3_VALIDATION.md     # Human-annotator (Cohen's kappa) validation plan
-│   ├── THESIS_NARRATIVE.md      # Storytelling/framing guide for the thesis text
+│   ├── ARCHITECTURE.md          # Pipeline design (§2) and dated development log
+│   └── THESIS_NUMBERS.md        # Chapter 4 numbers, generated from committed result JSONs only
 ├── results/                     # Curated, committed copy of thesis-relevant result JSONs (aggregate-only)
 ├── data/                        # LOCAL ONLY, gitignored
 └── models/                      # Canonical pipeline outputs + trained artifacts (JSONs tracked, binaries gitignored)
@@ -403,3 +483,11 @@ subset (a stable, citable snapshot). Any file present in both folders is kept
 byte-identical (`tests/test_results_models_parity.py`). All Chapter 4 numbers
 are regenerated from these JSONs into `docs/THESIS_NUMBERS.md` by
 `scripts/export_thesis_numbers.py`, each tagged with its source file and key.
+
+## Citation
+
+See `CITATION.cff` or GitHub's "Cite this repository" button for how to cite this work.
+
+## License
+
+The code in this repository is released under the MIT License (see `LICENSE`).

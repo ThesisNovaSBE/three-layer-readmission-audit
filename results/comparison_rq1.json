@@ -1,5 +1,5 @@
 {
-  "note": "RQ1: Stage 1 (structured) vs. Stage 2 (notes-only), both scored on the notes-covered subset of the Stage 1 test partition -- the only population both models can be fairly compared on. stage1_full_population is deployment context, not (yet confirmed as) the headline RQ1 number -- see docs/ARCHITECTURE.md.",
+  "note": "RQ1: Stage 1 (structured) vs. Stage 2 (notes-only), both scored on the notes-covered subset of the Stage 1 test partition -- the only population both models can be fairly compared on. stage1_full_population is deployment context; stage1_notes_cohort vs stage2_notes_cohort is the headline RQ1 comparison -- see docs/ARCHITECTURE.md.",
   "note_coverage_of_test_partition": 0.6020509967191727,
   "stage1_notes_cohort": {
     "n": 62759,

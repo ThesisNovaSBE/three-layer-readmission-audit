@@ -1,9 +1,7 @@
 # Core
-# NOTE (13 Nov 2026): the KISSKI thesis-env actually runs numpy 2.3.5 (outside
-# this <2.0 pin) and has NO shap package installed; the old Stage 3 run's SHAP
-# evidence was therefore gain-based, not per-patient (see MODEL_CARD.md
-# Limitations). Pins left unchanged for now -- reconcile before the next rerun.
-numpy>=1.24,<2.0
+# Final runs on KISSKI used Python 3.11.9, numpy 2.3.5, xgboost 3.2.0,
+# transformers 4.57.6 and lm-format-enforcer 0.11.3.
+numpy>=1.24
 pandas>=2.0
 scikit-learn>=1.4   # HistGradientBoostingClassifier(class_weight=...) needs >=1.4
 xgboost>=2.0
@@ -44,7 +42,6 @@ accelerate>=1.1.0      # required by HuggingFace Trainer
 # GPU-only for the 27B model, no meaningful CPU/Mac path -- not installed as
 # part of the default local dev setup; install on the cluster only.
 lm-format-enforcer>=0.10
-shap>=0.44   # SHAP values for Stage 1 feature attribution (falls back to gain importances)
 
 # Notebooks / EDA
 matplotlib>=3.7

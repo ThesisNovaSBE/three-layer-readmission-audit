@@ -19,25 +19,26 @@ it can batch the middle step across a whole chunk of patients.
 This is required, not optional, for two things the on-demand path cannot
 produce on its own:
 
-- RQ2 metrics at scale (precision and recall at matched alert volume for
+- RQ3 metrics at scale (precision and recall at matched alert volume for
   the auditor over Stage 1 alone) — needs a decision for every flagged+noted
   admission, not one at a time.
 - ``evaluate_pipeline.py``'s final-prediction column, which per
-  docs/ARCHITECTURE.md should be Stage 3's decision, not Stage 2's
-  threshold, once this file exists.
+  docs/ARCHITECTURE.md is Stage 3's decision, not Stage 2's threshold.
 
 Also runs the discordance-threshold sensitivity sweep (``--sweep``) over an
 existing batch result — see :func:`src.stage3.explain.sweep_discordance_thresholds`.
 
-Three diagnostic functions are not wired into the default
-``run_batch_audit`` path (call them directly, on a deliberate sample —
-they are not CLI-default modes):
+Three single-admission diagnostic functions are not wired into the default
+``run_batch_audit`` path and are NOT what produced the reported controls —
+the reported controls ran through ``scripts/run_validation_controls.py``'s
+batched path with the same manipulations (``suppress_note`` / ``suppress_stage2``),
+results in ``models/stage3_validation_controls_summary.json``:
 
-- :func:`run_blind_note_control` / :func:`run_no_stage2_control` — validation
-  controls (Phase D1/D2) that rerun a sample with part of the evidence
-  withheld from the LLM, to check whether the auditor is actually using it.
-- :func:`check_self_agreement` — Phase D3, verifies temperature=0 actually
-  yields identical output across two calls, before committing to a full run.
+- :func:`run_blind_note_control` / :func:`run_no_stage2_control` — single-admission
+  diagnostics (Phase D1/D2) that rerun a sample with part of the evidence
+  withheld from the LLM.
+- :func:`check_self_agreement` — single-admission diagnostic (Phase D3) that
+  checks temperature=0 yields identical output across two calls.
 
 Usage::
 
@@ -94,7 +95,7 @@ _OUTPUT_FIELDS = [
 # of the real SHAP/attention bugs had to reconstruct these from scratch
 # against the Stage 1 artifact and the raw notes instead of just reading
 # them. Must be added before the Stage 3 rerun: the only time this is free
-# to add is before the six-day run, not after.
+# to add is before the full run, not after.
 
 
 def _load_artifact(cfg: AppConfig) -> dict:
@@ -792,12 +793,13 @@ def run_blind_note_control(
     blinded run's output; join the result on ``hadm_id`` against an
     existing ``stage3_batch_results.csv`` to compare decision distributions.
 
-    Run via ``scripts/run_validation_controls.py`` (2026-10-30) on n=150: ``decision_model`` returned
-    ``insufficient_evidence`` on 150/150 blinded admissions, versus 0/150
-    in the real run on the same admissions. The auditor does not guess
-    uphold/override without the note — see
-    ``models/stage3_validation_controls_summary.json`` and
-    ``MODEL_CARD.md`` for the full result.
+    This function is a single-admission diagnostic (it reruns
+    ``explain_patient`` per ``hadm_id``) and is NOT what produced the reported
+    controls. The reported D1 control ran through
+    ``scripts/run_validation_controls.py``'s batched path (the same
+    ``suppress_note`` manipulation applied inside ``_process_chunk``); its
+    results are in ``models/stage3_validation_controls_summary.json`` and
+    ``MODEL_CARD.md``.
 
     Args:
         cfg:            validated project config.
@@ -832,14 +834,14 @@ def run_no_stage2_control(
     score and the discordance section instead of the note — tests whether
     Stage 2 earns its place in the prompt, independent of the RQ1 question
     of whether Stage 2 beats Stage 1 on discrimination metrics alone
-    (docs/ARCHITECTURE.md §5 item 2).
+    (docs/ARCHITECTURE.md §5).
 
-    Run via ``scripts/run_validation_controls.py`` (2026-10-30) on n=40: 82.5% decision agreement with the real run.
-    Withholding Stage 2's evidence flips the decision on 7/40 admissions,
-    shifting toward more uphold calls — Stage 2's score measurably
-    influences the audit without dominating it. See
-    ``models/stage3_validation_controls_summary.json`` and
-    ``MODEL_CARD.md`` for the full result.
+    This function is a single-admission diagnostic and is NOT what produced
+    the reported controls. The reported D2 control ran through
+    ``scripts/run_validation_controls.py``'s batched path (the same
+    ``suppress_stage2`` manipulation applied inside ``_process_chunk``); its
+    results are in ``models/stage3_validation_controls_summary.json`` and
+    ``MODEL_CARD.md``.
     """
     return _run_control(
         cfg, hadm_ids, artifact=artifact, results_df=results_df,
@@ -861,15 +863,12 @@ def check_self_agreement(
     """Self-agreement check (Phase D3).
 
     Calls :func:`explain_patient` TWICE per admission. Temperature is
-    pinned at 0 (``cfg.stage3.temperature``) for reproducibility. Verified
-    against the real MedGemma-27B model (2026-10-30, via
-    ``scripts/run_validation_controls.py``): 100% agreement on both
-    ``decision_model`` and ``decision_rule`` across 30 admissions run
-    twice each — see ``models/stage3_validation_controls_summary.json``
-    and ``MODEL_CARD.md``. Run as a diagnostic, not a production path; in
-    practice this was run after the main batch completed (2026-10-06),
-    not before it as originally planned, since the entry point for it
-    did not exist yet at that point.
+    pinned at 0 (``cfg.stage3.temperature``) for reproducibility. This
+    function is a single-admission diagnostic and is NOT what produced the
+    reported controls. The reported self-agreement result (D3: a reference
+    arm and a repeated reference arm) ran through
+    ``scripts/run_validation_controls.py``'s batched path; its results are in
+    ``models/stage3_validation_controls_summary.json`` and ``MODEL_CARD.md``.
 
     Args:
         cfg:            validated project config.

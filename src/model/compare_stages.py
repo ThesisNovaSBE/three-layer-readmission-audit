@@ -5,15 +5,13 @@ scoring both models on the *same* population and comparing directly —
 neither model gates or feeds the other here (that's the separate cascade
 story in ``evaluate_pipeline.py`` / Stage 3).
 
-Stage 2 only ever covers admissions with a discharge note (~63% of Stage 1's
-test partition in past runs), so the only population both models can be
+Stage 2 only ever covers admissions with a discharge note (60.2%, 62,759 of
+104,242, of Stage 1's test partition), so the only population both models can be
 fairly compared on is that notes-covered subset. Restricting the comparison
 to it, rather than reporting each model on its own natural population, is a
-deliberate methodological choice — see docs/ARCHITECTURE.md and the
-BLOCKED-ON-DECISION note this module's docstring exists to make concrete:
-until that choice is explicitly confirmed, treat ``stage1_notes_cohort`` vs
-``stage2_notes_cohort`` as the candidate headline RQ1 comparison and
-``stage1_full_population`` as supporting context, not the other way round.
+deliberate methodological choice, decided 2026-10-30 (docs/ARCHITECTURE.md §5):
+``stage1_notes_cohort`` vs ``stage2_notes_cohort`` is the RQ1 average
+comparison, and ``stage1_full_population`` is context.
 
 Requires ``models/stage2_results_all.csv`` (population-wide Stage 2 scores —
 run ``python -m src.stage2.predict --all`` first; see src/stage2/predict.py).
@@ -164,8 +162,9 @@ def compare_stages(cfg: AppConfig) -> dict:
             "RQ1: Stage 1 (structured) vs. Stage 2 (notes-only), both scored "
             "on the notes-covered subset of the Stage 1 test partition -- the "
             "only population both models can be fairly compared on. "
-            "stage1_full_population is deployment context, not (yet confirmed "
-            "as) the headline RQ1 number -- see docs/ARCHITECTURE.md."
+            "stage1_full_population is deployment context; stage1_notes_cohort "
+            "vs stage2_notes_cohort is the headline RQ1 comparison -- see "
+            "docs/ARCHITECTURE.md."
         ),
         "note_coverage_of_test_partition": coverage,
         "stage1_notes_cohort": stage1_notes_cohort,
