@@ -1,7 +1,7 @@
 """CPU acceptance check for the corrected Stage 2 calibration.
 
 Run this after the Stage 2 job (slurm_stage2_finish.sh) finishes, before
-committing to the six-day Stage 3 rerun. Pure CPU, no GPU, seconds to run.
+committing to the Stage 3 rerun. Pure CPU, no GPU, seconds to run.
 
 Reads ``models/stage2_results_all.csv`` -- the population-wide test
 admissions with a note (``predict --all``), NOT the Stage 1-flagged file.

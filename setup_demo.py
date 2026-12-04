@@ -15,6 +15,7 @@ from src.schemas import TARGET_COL
 
 
 def main():
+    """Generate synthetic data, build the Stage 1 feature matrix, and preview it."""
     cfg = load_config()
 
     print("=" * 60)

@@ -61,7 +61,7 @@ GPU_HOURS = {
                                 # three range jobs' IDs are not in the repo)
     "validation_final": 6.34,   # validation job 17462868
     "stage2_recal": 3.44,       # Stage 2 recalibration (job ID not recorded in the repo)
-    "stage2_training": 43.66,   # Stage 2 training incl. failed attempts
+    "stage2_training": 43.66,   # Stage 2 training, calibration and scoring incl. failed attempts
     "stage1_tuning": 26.74,
     "dev_test": 6.21,
     "other": 0.83,
@@ -187,7 +187,8 @@ def _sec_populations(out: Out, d: dict) -> None:
     dec_pos = sub["concordant"]["stage1_alone"]["tp"] + sub["discordant"]["stage1_alone"]["tp"]
     out.row("Decided by Stage 3 (uphold/override): n / readmission rate",
             f"{cnt(s3['n_test_with_stage3_decision'])} / {pct(dec_pos / dec_n)}",
-            f"{PE} stage3.n_test_with_stage3_decision (rate derived: discordance_subgroup_evaluation "
+            f"{PE} stage3.n_test_with_stage3_decision "
+            "(rate derived: discordance_subgroup_evaluation "
             "concordant+discordant stage1_alone.tp / n)")
     out.row("Insufficient evidence", cnt(s3["n_insufficient_evidence"]),
             f"{PE} stage3.n_insufficient_evidence")
@@ -205,7 +206,8 @@ def _sec_populations(out: Out, d: dict) -> None:
             "selection_bias_evaluation.json outcome_rate_*")
     out.row("Outcome SMD", metric(sel["outcome_smd"]), "selection_bias_evaluation.json outcome_smd")
     n_imb = sum(1 for c in sel["baseline_characteristics"] if abs(c.get("smd", 0)) >= 0.1)
-    out.row("Characteristics with abs(SMD) >= 0.1", f"{n_imb} of {len(sel['baseline_characteristics'])}",
+    out.row("Characteristics with abs(SMD) >= 0.1",
+            f"{n_imb} of {len(sel['baseline_characteristics'])}",
             "selection_bias_evaluation.json baseline_characteristics[*].smd")
 
 
@@ -222,7 +224,8 @@ def _sec_stage1(out: Out, d: dict) -> None:
     out.row("Base rate", pct(base), "xgboost_metrics.json base_rate")
     out.row("Threshold (capacity-15%)", auroc(op["threshold"]),
             "xgboost_metrics.json operating_point.threshold")
-    out.row("Precision @capacity-15%", ci(bc["precision"]), "xgboost_metrics.json bootstrap_ci.precision")
+    out.row("Precision @capacity-15%", ci(bc["precision"]),
+            "xgboost_metrics.json bootstrap_ci.precision")
     out.row("Recall @capacity-15%", ci(bc["recall"]), "xgboost_metrics.json bootstrap_ci.recall")
     out.row("Specificity / F2 @capacity-15%", f"{metric(op['specificity'])} / {metric(op['f2'])}",
             "xgboost_metrics.json operating_point")
@@ -243,7 +246,8 @@ def _sec_stage1(out: Out, d: dict) -> None:
     out.sub("Stage 1 operating points — recall rule (xgboost_metrics.json recall_tradeoff)")
     for i, m in enumerate(xgb["recall_tradeoff"]):
         n = m["tp"] + m["fp"] + m["tn"] + m["fn"]
-        out.row(f"Recall target {m['recall_target']}: threshold / flagged share / precision / recall / "
+        out.row(f"Recall target {m['recall_target']}: threshold / flagged "
+                "share / precision / recall / "
                 "specificity / F2 / lift",
                 f"{auroc(m['threshold'])} / {pct(alerts(m) / n)} / {metric(m['precision'])} / "
                 f"{metric(m['recall'])} / {metric(m['specificity'])} / {metric(m['f2'])} / "
@@ -266,12 +270,16 @@ def _sec_rq1(out: Out, d: dict) -> None:
     out.h("tab:rq1-average — Stage 1 vs Stage 2 on the notes-covered population")
     out.row("Population n / readmission rate", f"{cnt(s1n['n'])} / {pct(s1n['pos_rate'])}",
             "comparison_rq1.json stage1_notes_cohort.n / pos_rate")
-    out.row("Stage 1 AUROC", ci(s1n["auroc"], auroc), "comparison_rq1.json stage1_notes_cohort.auroc")
-    out.row("Stage 2 AUROC", ci(s2n["auroc"], auroc), "comparison_rq1.json stage2_notes_cohort.auroc")
+    out.row("Stage 1 AUROC", ci(s1n["auroc"], auroc),
+            "comparison_rq1.json stage1_notes_cohort.auroc")
+    out.row("Stage 2 AUROC", ci(s2n["auroc"], auroc),
+            "comparison_rq1.json stage2_notes_cohort.auroc")
     out.row("Paired AUROC diff (S2-S1)", ci(cmp["auroc_diff_stage2_minus_stage1"], diff),
             "comparison_rq1.json auroc_diff_stage2_minus_stage1")
-    out.row("Stage 1 AUPRC", ci(s1n["auprc"], auroc), "comparison_rq1.json stage1_notes_cohort.auprc")
-    out.row("Stage 2 AUPRC", ci(s2n["auprc"], auroc), "comparison_rq1.json stage2_notes_cohort.auprc")
+    out.row("Stage 1 AUPRC", ci(s1n["auprc"], auroc),
+            "comparison_rq1.json stage1_notes_cohort.auprc")
+    out.row("Stage 2 AUPRC", ci(s2n["auprc"], auroc),
+            "comparison_rq1.json stage2_notes_cohort.auprc")
     for name, blk in (("Stage 1", s1n), ("Stage 2", s2n)):
         m = blk["operating_point"]
         key = "stage1_notes_cohort" if name == "Stage 1" else "stage2_notes_cohort"
@@ -302,21 +310,26 @@ def _sec_stage2(out: Out, d: dict) -> None:
             "stage2_evaluation.json overall")
     out.row("Flagged ECE", metric(ov["ece"]), "stage2_evaluation.json overall.ece")
     out.row("Fairness recall/precision/AUROC gap",
-            f"{metric(fg['recall_gap'])} / {metric(fg['precision_gap'])} / {metric(fg['auroc_gap'])} "
-            f"(worst recall {fg['worst_recall_band']}, worst precision {fg['worst_precision_band']})",
+            f"{metric(fg['recall_gap'])} / {metric(fg['precision_gap'])} / "
+            f"{metric(fg['auroc_gap'])} "
+            f"(worst recall {fg['worst_recall_band']}, "
+            f"worst precision {fg['worst_precision_band']})",
             "stage2_evaluation.json fairness_gaps")
     out.sub("Stage 2 per age band (stage2_evaluation.json by_age_band)")
     for band, m in s2["by_age_band"].items():
         out.row(f"{band}: n / readmission rate / AUROC / recall / precision / ECE",
-                f"{cnt(m['n'])} / {pct(m['pos_rate'])} / {auroc(m['auroc'])} / {metric(m['recall'])} / "
+                f"{cnt(m['n'])} / {pct(m['pos_rate'])} / {auroc(m['auroc'])} / "
+                f"{metric(m['recall'])} / "
                 f"{metric(m['precision'])} / {metric(m['ece'])}",
                 f"stage2_evaluation.json by_age_band.{band}")
-    out.sub(f"Stage 2 acceptance check on all {cnt(s2acc['n_total'])} (stage2_acceptance_check.json)")
+    out.sub(f"Stage 2 acceptance check on all {cnt(s2acc['n_total'])} "
+            "(stage2_acceptance_check.json)")
     out.row("Overall ECE / n", f"{metric(s2acc['overall']['ece'])} / {cnt(s2acc['n_total'])}",
             "stage2_acceptance_check.json overall.ece / n_total")
     bands = s2acc["bands"]
     n_pass = sum(abs(b["recall_gap"]) <= 0.05 for b in bands.values()) + sum(
-        abs(b["mean_calibrated_prob"] - b["observed_readmission_rate"]) <= 0.03 for b in bands.values())
+        abs(b["mean_calibrated_prob"] - b["observed_readmission_rate"]) <= 0.03
+        for b in bands.values())
     out.row("Stage 2 calibration criteria met (per band: abs(recall gap) <= 0.05 and "
             "abs(calibration-in-the-large) <= 0.03; NOT the Stage 3 acceptance arm test)",
             f"{n_pass}/{2 * len(bands)}",
@@ -351,10 +364,12 @@ def _sec_discordance(out: Out, d: dict) -> None:
         out.row(f"{grp} n", cnt(g["n"]), f"discordance_subgroup_evaluation.json {grp}.n")
         out.row(f"{grp}: correct-alert share (precision) before / after audit",
                 f"{ci(s1['precision_ci'])} / {ci(s3['precision_ci'])}",
-                f"discordance_subgroup_evaluation.json {grp}.stage1_alone/stage3_decision.precision_ci")
+                f"discordance_subgroup_evaluation.json "
+                f"{grp}.stage1_alone/stage3_decision.precision_ci")
         out.row(f"{grp}: recall before / after audit",
                 f"{ci(s1['recall_ci'])} / {ci(s3['recall_ci'])}",
-                f"discordance_subgroup_evaluation.json {grp}.stage1_alone/stage3_decision.recall_ci")
+                f"discordance_subgroup_evaluation.json "
+                f"{grp}.stage1_alone/stage3_decision.recall_ci")
         out.row(f"{grp}: F2 before / after audit / change",
                 f"{metric(s1['f2'])} / {metric(s3['f2'])} / {diff(s3['f2'] - s1['f2'])}",
                 f"discordance_subgroup_evaluation.json {grp}.*.f2 (change derived)")
@@ -373,7 +388,8 @@ def _sec_rq2(out: Out, d: dict) -> None:
             "stage3_run_summary.json decision_model_counts / n_insufficient_evidence / "
             "n_invalid_llm_answers")
     out.row("Decision rule: uphold / override / missing",
-            f"{cnt(dr.get('uphold', 0))} / {cnt(dr.get('override', 0))} / {cnt(dr.get('missing', 0))}",
+            f"{cnt(dr.get('uphold', 0))} / {cnt(dr.get('override', 0))} / "
+            f"{cnt(dr.get('missing', 0))}",
             "stage3_run_summary.json decision_rule_counts")
     out.row("model/rule agreement (decided)", pct(run["model_rule_agreement_among_decided"]),
             "stage3_run_summary.json model_rule_agreement_among_decided")
@@ -383,7 +399,8 @@ def _sec_rq2(out: Out, d: dict) -> None:
             f"{cnt(run['note_truncated_count'])} / {pct(run['note_truncated_share'])}",
             "stage3_run_summary.json note_truncated_*")
 
-    out.sub(f"Validation controls (n = {cnt(vc['n_sample'])}, stage3_validation_controls_summary.json)")
+    out.sub(f"Validation controls (n = {cnt(vc['n_sample'])}, "
+            "stage3_validation_controls_summary.json)")
     d1 = vc["d1_blind_note"]["vs_reference_arm"]
     d2 = vc["d2_no_stage2"]["vs_reference_arm"]
     ref = d2["real_distribution"]
@@ -391,16 +408,19 @@ def _sec_rq2(out: Out, d: dict) -> None:
     order = ("uphold", "override", "insufficient_evidence")
     out.row("Reference arm: uphold / override / insufficient",
             " / ".join(cnt(ref.get(k, 0)) for k in order),
-            "stage3_validation_controls_summary.json d2_no_stage2.vs_reference_arm.real_distribution")
+            "stage3_validation_controls_summary.json "
+            "d2_no_stage2.vs_reference_arm.real_distribution")
     out.row("Stage-2-withheld arm: uphold / override / insufficient",
             " / ".join(cnt(arm.get(k, 0)) for k in order),
-            "stage3_validation_controls_summary.json d2_no_stage2.vs_reference_arm.no_stage2_distribution")
+            "stage3_validation_controls_summary.json "
+            "d2_no_stage2.vs_reference_arm.no_stage2_distribution")
     out.row("Stage-2-withheld agreement vs reference", pct(d2["decision_model_agreement_vs_real"]),
             "stage3_validation_controls_summary.json d2_no_stage2.vs_reference_arm."
             "decision_model_agreement_vs_real")
     out.row("Note-withheld arm: insufficient_evidence",
             f"{cnt(d1['blind_note_distribution'].get('insufficient_evidence', 0))}/{cnt(d1['n'])}",
-            "stage3_validation_controls_summary.json d1_blind_note.vs_reference_arm.blind_note_distribution")
+            "stage3_validation_controls_summary.json "
+            "d1_blind_note.vs_reference_arm.blind_note_distribution")
     out.row("Note-withheld agreement vs reference", pct(d1["decision_model_agreement_vs_real"]),
             "stage3_validation_controls_summary.json d1_blind_note.vs_reference_arm."
             "decision_model_agreement_vs_real")
@@ -447,7 +467,8 @@ def _sec_rq3(out: Out, d: dict) -> None:
             f"{PE} pipeline.control_arm_stage1_matched.realised_alert_count")
     _policy_row(out, "Notes-cohort evaluation population (secondary row)", pp["notes_cohort"],
                 pp["notes_cohort"]["n"], f"{PE} pipeline.notes_cohort")
-    _policy_row(out, "Conditional triggering (discordant only)", cond["report"], cond["report"]["n"],
+    _policy_row(out, "Conditional triggering (discordant only)", cond["report"],
+                cond["report"]["n"],
                 f"{PE} pipeline.conditional_triggering.report")
     out.row("Conditional LLM calls (blanket / conditional / saved)",
             f"{cnt(cond['blanket_llm_calls'])} / {cnt(cond['conditional_llm_calls'])} / "
@@ -485,7 +506,8 @@ def _sec_rq3(out: Out, d: dict) -> None:
                 f"{PE} pipeline.full_cohort.by_age_band.{band} (alerts derived: tp+fp)")
         out.row(f"{band}: control alerts / precision / recall",
                 f"{cnt(alerts(c))} / {metric(c['precision'])} / {metric(c['recall'])}",
-                f"{PE} pipeline.control_arm_stage1_matched.by_age_band.{band} (alerts derived: tp+fp)")
+                f"{PE} pipeline.control_arm_stage1_matched.by_age_band.{band} "
+                "(alerts derived: tp+fp)")
 
 
 def _sec_planned_method(out: Out, d: dict) -> None:
@@ -493,7 +515,8 @@ def _sec_planned_method(out: Out, d: dict) -> None:
     plan = d["planned_return_crosscheck"]
     ct = plan["cross_tab"]
     out.h(f"tab:planned — planned-return cross-check (n={cnt(plan['n_comparable'])})")
-    out.row("n comparable", cnt(plan["n_comparable"]), "planned_return_crosscheck.json n_comparable")
+    out.row("n comparable", cnt(plan["n_comparable"]),
+            "planned_return_crosscheck.json n_comparable")
     out.row("Agreement / majority baseline",
             f"{pct(plan['agreement_rate'])} / {pct(plan['majority_baseline_agreement'])}",
             "planned_return_crosscheck.json agreement_rate / majority_baseline_agreement")
@@ -521,7 +544,8 @@ def _sec_planned_method(out: Out, d: dict) -> None:
     out.row("Final Stage 3 audit", str(GPU_HOURS["final_stage3"]), src)
     out.row("Validation controls (final)", str(GPU_HOURS["validation_final"]), src)
     out.row("Stage 2 recalibration", str(GPU_HOURS["stage2_recal"]), src)
-    out.row("Stage 2 training incl. failed attempts", str(GPU_HOURS["stage2_training"]), src)
+    out.row("Stage 2 training, calibration and scoring incl. failed attempts",
+            str(GPU_HOURS["stage2_training"]), src)
     out.row("Stage 1 tuning", str(GPU_HOURS["stage1_tuning"]), src)
     out.row("Superseded first audit + its controls",
             GPU_HOURS["superseded_first_audit_and_controls"], src)

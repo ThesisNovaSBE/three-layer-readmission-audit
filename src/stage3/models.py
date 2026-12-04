@@ -49,16 +49,15 @@ class ExplanationResult(BaseModel):
       a fabricated (unverifiable) quote cannot drive it, so it can't be
       talked into an override/uphold by evidence that didn't actually check
       out. Reported alongside ``decision_model``, never in place of it;
-      their agreement rate is a reportable consistency metric for small
-      local models as judges, and ``decision_rule`` is a fully transparent
-      fallback if ``decision_model`` proves unreliable.
+      their agreement rate is a reportable consistency metric for language
+      models as judges, and ``decision_rule`` is also used in the secondary
+      policy.
 
     ``all_quotes_verified`` is True only if every extracted ground's quote
     was found verbatim in the note (vacuously True if no grounds were
     extracted) — the single number to check before trusting a row's grounds
     at all. ``note_truncated`` and ``model_name`` are logged per row so a
-    scale-robustness comparison (mixing model sizes) and truncation-asymmetry
-    analysis can be reconstructed from the output alone.
+    truncation-asymmetry analysis can be reconstructed from the output alone.
     """
 
     hadm_id: int

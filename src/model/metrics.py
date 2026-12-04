@@ -167,7 +167,8 @@ def full_report(
     """Return a complete evaluation report dict.
 
     ``operating_point`` is evaluated at ``threshold`` — the model's primary,
-    already-selected operating point (capacity-constrained as of 2026-08-25; see ``select_threshold_for_capacity``). ``recall_tradeoff`` is
+    already-selected operating point (capacity-constrained as of 2026-08-25;
+    see ``select_threshold_for_capacity``). ``recall_tradeoff`` is
     reported for comparability with prior literature. ``capacity_tradeoff`` is
     reported when ``capacity_points`` is given, independent of which policy
     produced ``threshold``.

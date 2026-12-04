@@ -40,8 +40,8 @@ uphold/override decision rather than narrating or classifying anyone else's.
 - **Operating point policy (changed 2026-08-25): capacity-constrained,
   primary.** Flags the top `stage1.capacity_k` fraction of admissions
   (default 15%) rather than the lowest threshold meeting a recall floor. The
-  old recall-floor policy (`recall >= 0.85`) flagged 66.7% of test admissions
-  (current model) — not a deployable triage. Recall-floor is retained and reported
+  old recall-floor policy (`recall >= 0.85`) flags 66.7% of test admissions
+  with the current model — not a deployable triage. Recall-floor is retained and reported
   as a secondary table for comparability with prior literature
   (`src/model/metrics.py:select_threshold_for_recall`,
   `select_threshold_for_capacity`).
@@ -213,7 +213,10 @@ improve thirty-day readmission screening?*
   Stage-2-withheld agrees 89.3% with the reference arm (shifting toward uphold),
   the repeated reference agrees 100%, the reference arm reproduces the main run
   on 145/150 (96.7%), the acceptance test passed 8/8, and the batch-size check
-  is decision 100% / grounds 65%.
+  is decision 100% / grounds 65%. The 145/150 and 8/8 figures come from the
+  per-admission control CSVs and the validation log on the cluster (not
+  committed, for data protection) and are not in a committed JSON (see
+  `results/README.md`).
 - **RQ3** — *Does the auditor improve screening performance compared with the
   structured model alone at matched alert volume, and where and why does it
   help or harm?* Stage 3 audits **every** Stage 1-flagged, note-covered
@@ -638,7 +641,7 @@ end to end, after two more rounds of cluster troubleshooting.
   pursued.** A robustness arm means a full second Stage 3 batch run
   against a different (larger) model — not a small follow-up analysis.
   The original full run across all 9,899 flagged-and-noted admissions
-  took 6 days of wall-clock cluster time. A second run at that cost is
+  took 136 GPU-hours, spread over about eight days. A second run at that cost is
   not affordable within the thesis timeline, and nothing about the
   already-validated D1/D2/D3 results suggests the primary
   model is behaving unreliably in a way that would make a second model

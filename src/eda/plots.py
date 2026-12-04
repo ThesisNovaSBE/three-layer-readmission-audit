@@ -51,7 +51,7 @@ def _num(x):
 
 
 def hbar(rows: list[dict], label_key: str, value_key: str, title: str, path: Path,
-         xlabel: str = "", pct: bool = False, ref: float | None = None,
+         *, xlabel: str = "", pct: bool = False, ref: float | None = None,
          color: str = BLUE) -> None:
     """Horizontal bar chart, sorted as given, values direct-labelled."""
     rows = [r for r in rows if r.get(value_key) is not None]

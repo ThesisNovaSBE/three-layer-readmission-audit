@@ -129,8 +129,8 @@ Among the 9,661 flagged admissions with a summary and an audit decision (238
 without one are excluded), Stage 1's alerts are correct
 less often on the admissions where the two models disagree (share of
 correct alerts 0.412 on discordant vs. 0.445 on concordant admissions).
-Disagreement does mark alerts that are more likely to be false, which is
-the room an auditor has to work with.
+Alerts on which the two models disagree are false slightly more often
+(58.8% vs. 55.5%); the two confidence intervals overlap slightly.
 
 ### How Is the Auditor Designed, and Does It Behave as Intended? (RQ2)
 
@@ -168,7 +168,10 @@ with the reference arm); the reference arm reproduced the main run on **145
 of 150** decisions (96.7%), and a repeated run of identical inputs agreed
 **100%**. The acceptance arm test passed **8/8**, and a batch-size check
 (first 20, one at a time) found the decisions unchanged (100%) with grounds
-agreeing 65%. See `docs/ARCHITECTURE.md` §3 and `MODEL_CARD.md`.
+agreeing 65%. The 145/150 reference-arm-vs-main-run figure and the 8/8
+acceptance test come from the per-admission control CSVs and the validation
+log on the cluster (not committed, for data protection) and are not in a
+committed JSON (see `results/README.md`). See `docs/ARCHITECTURE.md` §3 and `MODEL_CARD.md`.
 
 ### Does the Auditor Improve Screening at Matched Alert Volume? (RQ3)
 
@@ -211,6 +214,11 @@ runs), of which 104.84 for the final audit.
 
 No MIMIC access? The pipeline runs on synthetic data out of the box.
 
+> **Warning:** these commands write synthetic-data results into `models/`,
+> overwriting committed thesis JSONs there (e.g. `models/stage1_calibration.json`).
+> The Quick Start never writes to `results/`, so the curated copies there are
+> untouched; run `git checkout -- models/` to restore the `models/` versions afterwards.
+
 ```bash
 git clone https://github.com/ThesisNovaSBE/three-layer-readmission-audit.git && cd three-layer-readmission-audit
 python -m venv .venv && source .venv/bin/activate
@@ -243,7 +251,10 @@ python -m src.model.evaluate
 
 # 4. Stage 2: fine-tune, calibrate, score (see train_stage2.sh, scripts/slurm_stage2_finish.sh)
 python setup_stage2.py --mode full        # splits, train, calibrate, predict (flagged), evaluate
+python -m src.stage2.calibrate --force    # recalibration behind the final Stage 2 numbers
+python -m src.stage2.predict              # score the Stage 1-flagged admissions
 python -m src.stage2.predict --all        # population-wide scoring (every test admission with a summary)
+python -m src.stage2.evaluate             # Stage 2 metrics
 python -m src.model.compare_stages        # RQ1: Stage 1 vs Stage 2 on the same population
 
 # 5. Stage 3: audit every Stage 1-flagged, note-covered admission.
@@ -252,7 +263,7 @@ python -m src.model.compare_stages        # RQ1: Stage 1 vs Stage 2 on the same 
 #    One sequential job:
 python -m src.stage3.batch                # (sbatch scripts/slurm_stage3_batch.sh)
 #    or several parallel range jobs, then merge:
-#      sbatch scripts/slurm_stage3_range.sh 0 5200 models/stage3_batch_results.csv
+#      sbatch scripts/slurm_stage3_range.sh 0 5200
 #      python -m scripts.merge_stage3_parts --parts models/stage3_batch_results.range*.csv
 python -m scripts.summarize_stage3_run    # aggregate-only run summary
 
@@ -267,6 +278,7 @@ python -m scripts.acceptance_check_stage2
 
 # 7. Stage 3 validation (reference arm + three control arms; batch-size check)
 python -m scripts.run_validation_controls --n 150
+python -m src.stage3.batch --limit 20 --batch-size 1 --out models/stage3_bs1_check.csv
 python -m scripts.compare_batch_size
 
 # 8. Regenerate the Chapter 4 numbers from the committed JSONs

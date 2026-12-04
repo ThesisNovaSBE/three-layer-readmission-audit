@@ -246,7 +246,10 @@ stage3:
   # 40 min for 10 patients extrapolates to weeks for the full ~9,800-
   # admission run). 4 chosen after a VRAM sweep on 2026-09-21 (A100 80GB):
   # 8 and 12 ran out of memory (at batch_size=8, ~547 MB free vs ~1.9 GB
-  # needed), so 4 was kept for the final run.
+  # needed), so 4 was kept for the final run. The final run confirmed the
+  # memory limit: even at batch size 4, seven batches ran out of memory and
+  # were regenerated one admission at a time (stage3_run_summary.json
+  # oom_retries).
   generation_batch_size: 4
 
 # ── Output ──

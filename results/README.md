@@ -81,6 +81,8 @@ See `MODEL_CARD.md`'s RQ2 section.
 > per-admission decisions against `stage3_batch_results.csv`), and those
 > per-admission CSVs are gitignored under the DUA. It is quoted here and in the
 > docs as a measured value with this source, not re-derived.
+> Re-verified on 4 Dec 2026 from the cluster control CSVs: reference arm vs main
+> run 145/150; acceptance test 8/8.
 
 **`batch_size_comparison.json`** (RQ2) — the batch-size check: the first 20
 admissions re-audited one at a time vs. the main (batched) run.

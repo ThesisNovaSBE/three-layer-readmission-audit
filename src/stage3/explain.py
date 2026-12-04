@@ -20,19 +20,18 @@ Served via plain HuggingFace ``transformers.generate()`` + ``lm-format-
 enforcer`` for schema-constrained decoding (switched from vLLM 2026-09-15):
 KISSKI's driver (CUDA 12.8 ceiling) proved structurally incompatible with
 vLLM's flashinfer/CUTLASS kernels, which hard-require CUDA 13 regardless of
-which vLLM/torch version combination is chosen. This keeps the same model at full bf16 precision and the
-same guided-JSON-decoding guarantee vLLM provided, just via a different
-serving mechanism.
+which vLLM/torch version combination is chosen. This keeps the same model at
+full bf16 precision and the same guided-JSON-decoding guarantee vLLM provided,
+just via a different serving mechanism.
 
 A later revision replaced the single free-text ``primary_clinical_domain`` with a
 fixed, two-sided grounds taxonomy (mitigating vs. aggravating), each ground
 requiring its own verbatim quote, and added a second, code-computed
 ``decision_rule`` alongside the model's own ``decision_model`` — not a
-replacement for the model's free judgment (see docs/ARCHITECTURE.md §5 item
-3a: small additions to the schema, not a switch to pure extraction), but a
+replacement for the model's free judgment, but a
 deterministic, human-checkable cross-check computed from the same
 extraction. Their agreement rate is a reportable consistency metric; their
-disagreement is itself a finding about small local models as judges.
+disagreement is itself a finding about language models as judges.
 
 Four things are deliberately NOT delegated to the LLM:
 
@@ -41,8 +40,9 @@ Four things are deliberately NOT delegated to the LLM:
    cohort (:func:`src.stage3.discordance.compute_discordance`), not asked
    of the model. Percentile rank, not raw-probability difference, because
    Stage 1 and Stage 2 are different model families not guaranteed to share
-   calibration error even after isotonic calibration — rank displacement is
-   invariant to that risk. Stage 1 uses ~40 structured features; Stage 2 (a
+   calibration error even after calibration (isotonic for Stage 1, Platt for
+   Stage 2) — rank displacement is
+   invariant to that risk. Stage 1 uses 55 structured features; Stage 2 (a
    plain, note-only Clinical-Longformer) uses none — informationally
    independent by construction.
 2. **``decision_rule``.** Deterministically recomputed in code from the
@@ -496,9 +496,9 @@ def compute_decision_rule(
     """Deterministically recompute the decision from extracted grounds.
 
     Independent of ``decision_model`` (the LLM's own stated decision) —
-    reported alongside it as a consistency metric and a fully transparent
-    fallback (docs/ARCHITECTURE.md §2, §5 item 3a: a small addition to the
-    schema, not a replacement for the model's free judgment). Not asked of
+    reported alongside it as a consistency check, and used in the secondary
+    policy (withdraw only if both decisions override); missing decisions fall
+    back to Stage 2's age-band decision (docs/ARCHITECTURE.md §2). Not asked of
     the model.
 
     CALLER CONTRACT: grounds passed in must already be filtered to
@@ -854,14 +854,15 @@ def call_llm_batch(
     ``prefix_allowed_tokens_fn`` hook into HF ``generate()`` — this is what
     nearly eliminates malformed-JSON parse failures, per the internal
     review that motivated this design. Mechanism history (Ollama's
-    ``format=`` -> vLLM's ``GuidedDecodingParams`` -> this); the schema-constrained-JSON guarantee is preserved across
+    ``format=`` -> vLLM's ``GuidedDecodingParams`` -> this); the
+    schema-constrained-JSON guarantee is preserved across
     every switch, only the serving mechanism has changed.
 
-    Generalised so the same prompts can run through a different model (e.g.
-    ``cfg.stage3.robustness_model``) as a scale-robustness check, without
-    duplicating prompt/parsing logic. All models here are locally-served,
-    fully offline; a cloud API is a separate, unmade decision (see
-    docs/ARCHITECTURE.md).
+    Generalised so the same prompts could run through a different model
+    without duplicating prompt/parsing logic. ``cfg.stage3.robustness_model``
+    is not used: a second-model robustness arm was decided against
+    (docs/ARCHITECTURE.md §5). All models here are locally-served, fully
+    offline.
 
     Args:
         prompts:    prompts built by :func:`build_prompt`, one per patient.

@@ -1,6 +1,6 @@
 """Optuna hyperparameter search for the Stage 1 model (optimises CV AUPRC).
 
-- Search spaces come from src/model/models.py (ranges in src/model/models.py).
+- Search spaces and ranges are defined in src/model/models.py.
 - Grouped, stratified CV on the TRAINING portion only (test set never touched).
 - MedianPruner stops unpromising trials early.
 - Study is persisted to models/optuna_stage1_<model>_<target>_journal.log

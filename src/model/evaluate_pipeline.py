@@ -15,11 +15,11 @@ The script reports four evaluation blocks:
    patients that were Stage 1-flagged *and* had a discharge note (the Stage 2
    inference population).
 3. **Full pipeline** — the final binary prediction for all test-partition
-   patients. Per docs/ARCHITECTURE.md this should be Stage 3's uphold/override
-   decision (see ``src/stage3/batch.py``) wherever a batch Stage 3 run covers
-   the admission; where it doesn't yet, falls back to "Stage 2 confirmed"
-   with the C9 Stage-1 fallback for note-less admissions. Reports
-   pipeline-level precision / recall / F1 / F2.
+   patients: Stage 3's uphold/override decision (see ``src/stage3/batch.py``);
+   Stage 2's age-band decision where the auditor gives no usable decision
+   (abstention, invalid answer, input not prepared); flagged admissions
+   without a summary keep their Stage 1 alert. Reports pipeline-level
+   precision / recall / F1 / F2.
 4. **Control arm** — Stage 1 alone, thresholded to match the full pipeline's
    own alert volume (block 3 above). The load-bearing comparison for RQ3:
    without it there is no answer to whether the cascade + audit caught more
@@ -304,8 +304,8 @@ def _eval_stage2(
 ) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
     """Load Stage 2 results for the test partition and compute evaluation report.
 
-    C9 fallback (2026-08-25): ~37% of Stage 1-flagged patients have
-    no discharge note and therefore no Stage 2 score. The old pipeline_pred
+    C9 fallback (2026-08-25): 6,313 of 16,212 (38.9%) of Stage 1-flagged
+    patients have no discharge note and therefore no Stage 2 score. The old pipeline_pred
     silently scored these as negative (0), which is wrong — they were never
     seen by Stage 2 at all, so Stage 1's own flag is the only available
     prediction for them. ``pipeline_pred_full`` now uses, per admission:
@@ -370,7 +370,8 @@ def _apply_stage3_decisions(
     """Overlay Stage 3's decision onto the final prediction, where available.
 
     Per docs/ARCHITECTURE.md, the pipeline's final prediction should be
-    Stage 3's own uphold/override decision (``decision_model`` — renamed from ``decision``), not Stage 2's confirm/reject threshold
+    Stage 3's own uphold/override decision (``decision_model`` — renamed from
+    ``decision``), not Stage 2's confirm/reject threshold
     — Stage 2's score is evidence Stage 3 reasons over, not the final word.
     Requires a batch Stage 3 run (``src/stage3/batch.py``); where it doesn't
     cover an admission (not flagged, no note, an ``annotation_failed``
@@ -747,8 +748,9 @@ def evaluate_pipeline(cfg: AppConfig) -> dict:
             "flagged-no-note admissions and must always be reported alongside "
             "full_cohort, never alone. The final prediction is Stage 3's "
             "uphold/override decision wherever a batch Stage 3 run covers the "
-            "admission (see 'stage3' below for coverage); Stage 2's threshold "
-            "is only a fallback where Stage 3 hasn't run yet. "
+            "admission (see 'stage3' below for coverage); Stage 2's age-band "
+            "decision is used only where the auditor gives no usable decision "
+            "(abstention, invalid answer, input not prepared). "
             "'pipeline.control_arm_stage1_matched' is Stage 1 alone at the "
             "same alert volume as the full system — the single comparison "
             "that determines whether the cascade earns its complexity; "

@@ -14,7 +14,7 @@
 - **Developed by:** Nova SBE thesis team (M.Sc. Business Analytics)
 - **Model type:** Three-stage LLM-auditing classification pipeline
 - **Language:** English (clinical notes)
-- **Total compute:** 335.99 GPU-hours across 57 jobs (all project users, all jobs since 1 Jan 2026) [sacct, measured 2026-11-22]. Split: **221.37 h up to 4 Nov** and **114.62 h since** (Stage 2 recalibration 3.44 h, the final Stage 3 run 104.84 h in four jobs, validation 6.34 h). By job state: completed 134.05 h, timeout 180.04 h (planned segment ends of long runs), failed 9.60 h, cancelled 12.30 h. The 221.37 h to 4 Nov breaks down (old run) as: old Stage 3 batch 136.29 h, Stage 2 training 43.66 h, Stage 1 tuning 26.74 h, old validation controls 7.63 h, Stage 3 dev/smoke 6.21 h, other 0.83 h.
+- **Total compute:** 335.99 GPU-hours across 57 jobs (all project users, all jobs since 1 Jan 2026) [sacct, measured 2026-11-22]. Split: **221.37 h up to 4 Nov** and **114.62 h since** (Stage 2 recalibration 3.44 h, the final Stage 3 run 104.84 h in four jobs, validation 6.34 h). By job state: completed 134.05 h, timeout 180.04 h (planned segment ends of long runs), failed 9.60 h, cancelled 12.30 h. The 221.37 h to 4 Nov breaks down (old run) as: old Stage 3 batch 136.29 h, Stage 2 training, calibration and scoring incl. failed attempts 43.66 h, Stage 1 tuning 26.74 h, old validation controls 7.63 h, Stage 3 dev/smoke 6.21 h, other 0.83 h.
 
 ## Intended Use
 
@@ -185,8 +185,9 @@ without one are excluded), Stage 1's alerts are correct
 less often where the two models disagree: the share of correct Stage 1
 alerts is 0.412 on discordant admissions (n=5,144) versus 0.445 on
 concordant admissions (n=4,517) (`discordance_subgroup_evaluation.json`).
-Disagreement does mark alerts more likely to be false — the information an
-auditor could use. A sensitivity sweep of the ±20 pp discordance threshold
+Alerts on which the two models disagree are false slightly more often
+(58.8% vs. 55.5%); the two confidence intervals overlap slightly. A
+sensitivity sweep of the ±20 pp discordance threshold
 (10/15/20/25/30 pp) is in `discordance_sensitivity.json`; at ±20 pp, 46.8%
 of flagged admissions are concordant, 26.4% note-mitigated and 26.8%
 note-amplified.
@@ -439,6 +440,17 @@ schema-enforced order (`named_caregiver_quote`, `planned_return`); 7
 generation batches hit CUDA out-of-memory and were retried one admission at
 a time.
 
+The 19 invalid answers break down as: 2 cut off at the token limit before the
+decision, 9 complete but not readable as JSON, and 8 readable but citing a
+ground with an empty quote. None of the 19 belonged to the 28 admissions of
+the 7 out-of-memory batches regenerated one at a time, and all 19 fall back to
+Stage 2's age-band decision. The 2 raw answers with a field out of schema
+order are not invalid — parsing ignores field order. The 9 unreadable answers
+all broke on a discharge-support quote field (4 `followup_plan_quote`, 5
+`clinically_stable_quote`): 8 contained a raw line break or tab inside a quote
+string, which strict JSON parsing rejects ("Invalid control character"), and 1
+had a missing comma.
+
 > **Data-handling note (MIMIC-IV-Note DUA).**
 > `stage3_validation_controls_summary.json` is committed **without** any
 > `sample_hadm_ids` — no admission identifiers appear in any git-tracked file.
@@ -476,6 +488,11 @@ a time vs. the main run, `batch_size_comparison.json`) found **decision_model
 100%, decision_rule 100%, grounds 65%** agreement — batching leaves the
 decisions unchanged but moves which grounds are extracted on about a third of
 admissions.
+
+The 145/150 (96.7%) reference-arm-vs-main-run figure and the 8/8 acceptance
+test come from the per-admission control CSVs and the validation log on the
+cluster (not committed, for data protection) and are not in a committed JSON
+(see `results/README.md`).
 
 **Taken together:** the auditor demonstrably reads the note (it abstains 150/150
 without it), demonstrably uses Stage 2's evidence (removing it flips ~11% of
@@ -534,7 +551,9 @@ sections above now carry the 2026-11-21 rerun numbers; the old run's headline
 figures are recorded here for the record and must not be quoted as current:
 
 - Full-cohort pipeline: precision 0.435 [0.417, 0.457], recall 0.295 [0.276,
-  0.315]; control arm (Stage 1 @ 12.9% alert rate) precision 0.450 [0.433,
+  0.315]; control arm (targeted at the pipeline's 12.9% alert rate; realised
+  13.4% because the old matching used a threshold on tied calibrated scores)
+  precision 0.450 [0.433,
   0.469], recall 0.316 [0.298, 0.338]. The old run showed a clear recall gap
   (control lower bound 0.298 above the pipeline point 0.295); the rerun's CIs
   overlap and that gap is gone.
@@ -542,7 +561,8 @@ figures are recorded here for the record and must not be quoted as current:
   → −0.056 / −0.070 (rerun) — the rerun overrides less aggressively.
 - `planned_return`: 19.2% LLM-planned vs 4.2% structured, raw agreement 81.7%
   (old) → 4.2% vs 4.2%, raw agreement 93.4% (rerun).
-- Coverage / failures: "93 annotation failures (0.94%)" and "61.1% coverage"
+- Coverage / failures: "93 annotation failures (0.94%)" and "60.4% decided
+  coverage (9,793 of 16,212 flagged)"
   (old) → 19 annotation failures (0.19%), 219 insufficient_evidence, 59.6%
   decided coverage (rerun).
 
@@ -575,22 +595,24 @@ bit-for-bit reproducible.
   is a scope caveat on who the results generalize to, not an outcome-rate
   confound.
 - **Age 70+ remains the weakest subgroup on discrimination, not just
-  recall.** The Stage 2 rebuild (age-stratified training, per-group loss
-  weights) closed the recall gap for this group, but the AUROC and
-  precision gaps did not close — it is still the hardest subgroup for
-  both Stage 1 and Stage 2 to discriminate correctly, only the
-  recall-parity dimension of the original fairness problem was fixed.
+  recall.** At its age-band thresholds Stage 2 flags 97.2% of flagged
+  admissions, so its recall is 0.979–0.993 in every band; its AUROC is
+  lowest for 70+ (0.581) (`stage2_evaluation.json`). Age 70+ is also the
+  hardest subgroup for Stage 1 to discriminate correctly.
 - **The discordance threshold (±20 percentage points) is provisional,
   not empirically validated against any ground truth before being used
   as the reporting default.** A sensitivity sweep (±10pp–±30pp) shows
   the CONCORDANT/discordant split is meaningfully sensitive to this
   choice (CONCORDANT ranges 26.1%–63.5% across the range swept) — see
   `docs/ARCHITECTURE.md` §4.
-- **Stage 3's note-derived `planned_return` field disagrees with the
-  structured-data proxy more than chance would predict**, and the
-  disagreement is not resolved (see "planned_return" above) — both
-  signals have known, disclosed limitations, and this is reported as an
-  open discrepancy, not evidence either one is simply wrong.
+- **Stage 3's note-derived `planned_return` field agrees with the
+  structured-data proxy on 93.4% of the readmitted admissions, versus 95.8%
+  for a rule that calls every return unplanned**; the two agree on 40 of the
+  186 returns the structured record marks as planned
+  (`planned_return_crosscheck.json`). The disagreement is not resolved (see
+  "planned_return" above) — both signals have known, disclosed limitations,
+  and this is reported as an open discrepancy, not evidence either one is
+  simply wrong.
 - **The "unplanned readmission" label is a structured-data proxy**
   (based on the outcome admission's own `admission_type`), not CMS's
   full ICD-procedure/diagnosis-code-based algorithm, and does not exclude
@@ -600,7 +622,7 @@ bit-for-bit reproducible.
 - **A model-scale robustness check (does a larger auditor change the
   RQ3 result?) was considered and explicitly not pursued** — it would
   require a second full Stage 3 batch run, and the original run took
-  six days of cluster wall-clock time. Not affordable within this
+  136 GPU-hours, spread over about eight days. Not affordable within this
   thesis's timeline; recorded as a closed decision, not an oversight
   (`docs/ARCHITECTURE.md` §5).
 - Stage 1's decision threshold (top-15% capacity) and its isotonic

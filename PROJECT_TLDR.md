@@ -24,14 +24,14 @@ Full design detail lives in
 - Model: XGBoost (logistic regression and HistGradientBoosting are supported via `stage1.model` but were not trained for the thesis)
 - Input: 55 structured EHR features from MIMIC-IV (17 base — demographics, index-admission traits, prior utilisation, Charlson comorbidity index — plus 8 labs × 4 aggregates and 6 last-value vitals)
 - **Operating point: capacity-constrained (primary, since 2026-08-25)** — flags the top `capacity_k` (default 15%) of admissions by risk score. Recall-floor (`recall >= 0.85`) kept as a secondary table for literature comparability; on the current model it flags 66.7% of test admissions (`models/xgboost_metrics.json` `recall_tradeoff`), which is not a deployable triage.
-- Imbalance: `scale_pos_weight` / `class_weight="balanced"`
+- Imbalance: `scale_pos_weight` = negatives/positives (about 4.3)
 - Split: patient-level (`subject_id`) grouped + stratified; tuning via Optuna (CV AUPRC)
 
 ### Stage 2 — Clinical-Longformer, note-only (independent risk estimate) — IMPLEMENTED, RETRAINED
 
 - Model: Fine-tuned Clinical-Longformer (`yikuan8/Clinical-Longformer`, Li et al. 2022), 4096-token window (raised from 2048 on 2026-08-25 — see `docs/ARCHITECTURE.md` §2)
 - Input: Discharge notes (MIMIC-IV-Note) only — no structured features. A jointly-trained structured+note "FusionLongformer" variant was built and dropped on 2026-08-26 without ever completing a training run; see `docs/ARCHITECTURE.md` §2 for why.
-- Produces an independent, note-based risk estimate, not a Stage-1-gating confirm/reject (the `stage2_confirmed` column still exists for the ablation's "cascade" arm but is not the pipeline's final word — Stage 3 is)
+- Produces an independent, note-based risk estimate, not a Stage-1-gating confirm/reject (`stage2_confirmed`, the age-band threshold decision, is used only where the auditor gives no usable decision; the final word is Stage 3's)
 - Training: Focal loss + per-age-group loss weights; patient-level splits (60/20/20 finetune/val/cal)
 - Calibration: Platt scaling per age group
 - Requires real MIMIC-IV-Note; cannot run on synthetic data
@@ -49,7 +49,7 @@ Full design detail lives in
 - Two-sided grounds taxonomy, each cited ground requiring its own verified quote: mitigating (`palliative_intent`, `planned_return`, `structured_driver_contradicted`, plus code-derived `strong_discharge_support`) and aggravating (`lives_alone_no_support`, `no_followup_arranged`, `functional_dependence`, `cognitive_impairment`, `nonadherence_risk`, `unstable_at_discharge`) — see `MODEL_CARD.md` for full definitions
 - `decision_rule`: a second, code-computed decision from quote-verified grounds only — a consistency check the model can't fabricate its way past
 - Available both on-demand (per-patient, via the API) and in batch (`src/stage3/batch.py`) — the full batch run across all 9,899 flagged+noted admissions (rerun merged 2026-11-21). **Real RQ3 result:** at matched alert volume the audited pipeline does not improve on Stage 1 alone — a paired bootstrap gives a precision difference of −0.0048 (95% CI [−0.0085, −0.0015], excludes zero) and a recall difference of −0.0035 (95% CI [−0.0076, +0.0003], includes zero); see `MODEL_CARD.md` and `models/pipeline_paired_differences.json`.
-- **RQ2 validation (done):** a reference arm and three control arms on 150 admissions confirm the auditor uses its inputs — note-withheld abstains 150/150, Stage-2-withheld agrees 89.3% with the reference arm, a repeated run agrees 100%, and the reference arm reproduces the main run on 145/150 (96.7%); acceptance arm test 8/8, batch-size check decision 100% / grounds 65% (`models/stage3_validation_controls_summary.json`, `models/batch_size_comparison.json`).
+- **RQ2 validation (done):** a reference arm and three control arms on 150 admissions confirm the auditor uses its inputs — note-withheld abstains 150/150, Stage-2-withheld agrees 89.3% with the reference arm, a repeated run agrees 100%, and the reference arm reproduces the main run on 145/150 (96.7%); acceptance arm test 8/8, batch-size check decision 100% / grounds 65%. The 145/150 and 8/8 figures come from the per-admission control CSVs and the validation log on the cluster (not committed, for data protection) and are not in a committed JSON (see `results/README.md`).
 - Key modules: `src/stage3/explain.py`, `src/stage3/discordance.py`, `src/stage3/pipeline.py`, `src/stage3/batch.py`, `src/stage3/models.py`, `src/stage3/attention.py` (attention sentences, shown to the auditor as a labelled auxiliary hint), `src/stage3/shap_extract.py`
 
 ## Data
