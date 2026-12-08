@@ -84,6 +84,17 @@ See `MODEL_CARD.md`'s RQ2 section.
 > Re-verified on 4 Dec 2026 from the cluster control CSVs: reference arm vs main
 > run 145/150; acceptance test 8/8.
 
+> **Provenance of the patient counts.** These are **not stored in any committed
+> JSON**: they were counted on the KISSKI cluster on 8 Dec 2026 from the Stage 1
+> artifact's `train_idx`/`test_idx` and the feature matrix (counts only, no
+> identifiers). Full cohort: 521,191 admissions, 216,395 patients — with a
+> discharge summary 313,740 admissions / 140,340 patients, without one 207,451
+> admissions / 116,660 patients; the two patient counts overlap (40,605 patients
+> have admissions both with and without a summary), so they sum to more than
+> 216,395. Training partition: 416,949 admissions, 173,159 patients. Held-out
+> test partition: 104,242 admissions, 43,236 patients; no patient is in both.
+> Test admissions with a summary: 62,759 admissions, 27,996 patients.
+
 **`batch_size_comparison.json`** (RQ2) — the batch-size check: the first 20
 admissions re-audited one at a time vs. the main (batched) run.
 decision_model 100%, decision_rule 100%, grounds 65% — batching leaves the

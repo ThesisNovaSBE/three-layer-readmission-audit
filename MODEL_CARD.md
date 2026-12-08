@@ -27,6 +27,10 @@
 - MIMIC-IV v3.1 (structured tables) — credentialed access via PhysioNet
 - MIMIC-IV-Note v2.2 (discharge summaries) — credentialed access via PhysioNet
 - Population: Adult patients (age >= 18). In-hospital deaths and elective *index* admissions are excluded from the cohort; and a *next* admission that is elective or same-day surgical counts as a **planned return, not an unplanned readmission** — the model's target is `readmission_30d_unplanned` (`src/data/features.py`: cohort filter at `exclude_in_hospital_death`/`exclude_elective`, label at `compute_readmission_label`)
+- Cohort and partition sizes (admissions / patients):
+  - Full cohort: 521,191 admissions, 216,395 patients. With a discharge summary: 313,740 admissions, 140,340 patients. Without a summary: 207,451 admissions, 116,660 patients. The two patient counts overlap — 40,605 patients have admissions both with and without a summary — so they sum to more than the 216,395 cohort patients.
+  - Training partition: 416,949 admissions, 173,159 patients. Held-out test partition: 104,242 admissions, 43,236 patients; no patient is in both. Test admissions with a summary: 62,759 admissions, 27,996 patients.
+  - Patient counts were counted on the KISSKI cluster on 8 Dec 2026; counts only, not in a committed JSON.
 
 ## Metrics
 
